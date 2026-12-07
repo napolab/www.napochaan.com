@@ -30,5 +30,6 @@ export const projectNewsItem = (doc: News): NewsItemDTO => {
     ...(url !== undefined && { url }),
     ...(bodyJSON !== undefined && { bodyJSON }),
     ...(seo !== undefined && { seo }),
+    ...(doc.updatedAt && { updatedAt: doc.updatedAt }),
   };
 };

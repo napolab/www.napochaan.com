@@ -67,10 +67,25 @@ describe('buildSitemap', () => {
     }
   });
 
-  it('sets lastModified from the item date', () => {
-    const entries = buildSitemap({ baseUrl, news, blog, works });
+  it('sets lastModified as a W3C datetime from updatedAt', () => {
+    const withUpdated = [{ ...news[0]!, updatedAt: '2026-06-03T12:34:56.789Z' }];
+    const entries = buildSitemap({ baseUrl, news: withUpdated, blog, works });
     const detail = entries.find((entry) => entry.url === `${baseUrl}/news/news-one`);
-    expect(detail?.lastModified).toBe('2026-06-01');
+    expect(detail?.lastModified).toBe('2026-06-03T12:34:56Z');
+  });
+
+  it('normalizes an offset updatedAt to UTC', () => {
+    const withUpdated = [{ ...blog[0]!, updatedAt: '2026-05-02T09:00:00+09:00' }];
+    const entries = buildSitemap({ baseUrl, news, blog: withUpdated, works });
+    const detail = entries.find((entry) => entry.url === `${baseUrl}/blog/blog-one`);
+    expect(detail?.lastModified).toBe('2026-05-02T00:00:00Z');
+  });
+
+  it('omits lastModified when updatedAt is absent or invalid, and for static pages', () => {
+    const invalid = [{ ...news[0]!, updatedAt: 'not-a-date' }];
+    const entries = buildSitemap({ baseUrl, news: invalid, blog, works });
+    expect(entries.find((entry) => entry.url === `${baseUrl}/news/news-one`)?.lastModified).toBeUndefined();
+    expect(entries.find((entry) => entry.url === `${baseUrl}/about`)?.lastModified).toBeUndefined();
   });
 
   it('omits lastModified for a work without a date', () => {

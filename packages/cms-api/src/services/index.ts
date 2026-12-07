@@ -17,6 +17,8 @@ export type PostDTO = {
   thumbnail?: MediaRefDTO;
   bodyJSON?: string;
   seo?: SeoDTO;
+  // ISO 8601 (UTC) of the last CMS edit; feeds sitemap <lastmod>.
+  updatedAt?: string;
 };
 
 export type NewsItemDTO = {
@@ -28,6 +30,8 @@ export type NewsItemDTO = {
   url?: string;
   bodyJSON?: string;
   seo?: SeoDTO;
+  // ISO 8601 (UTC) of the last CMS edit; feeds sitemap <lastmod>.
+  updatedAt?: string;
 };
 
 export type WorkRowDTO = {
@@ -43,6 +47,8 @@ export type WorkRowDTO = {
   description?: string;
   bodyJSON?: string;
   seo?: SeoDTO;
+  // ISO 8601 (UTC) of the last CMS edit; feeds sitemap <lastmod>.
+  updatedAt?: string;
 };
 
 export type GalleryPhotoDTO = { id: string; src: string; width: number; height: number; alt: string; caption?: string };

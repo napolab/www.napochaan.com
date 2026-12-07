@@ -21,4 +21,6 @@ export type WorkRow = {
   // the wire format: NULLs → undefined and the populated media → its url string.
   // Consumed by the detail page's generateMetadata.
   seo?: { title?: string; description?: string; image?: string };
+  // ISO 8601 of the last CMS edit (sitemap <lastmod>).
+  updatedAt?: string;
 };

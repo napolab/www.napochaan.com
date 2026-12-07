@@ -48,25 +48,57 @@ const firstNonEmpty = (candidates: readonly (string | undefined)[]): string | un
 // Collapses runs of whitespace to a single space and trims the ends.
 const collapseWhitespace = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
-// Truncates to ~MAX_DESCRIPTION chars on a word boundary, appending an ellipsis
-// when text was dropped. Returns the input unchanged when already short enough.
-const truncate = (value: string): string => {
-  if (value.length <= MAX_DESCRIPTION) return value;
+// Splits one line into sentences, keeping each terminator (。！？ ! ? and a `.`
+// followed by whitespace/end, so `v1.2` is not cut).
+const SENTENCE_PATTERN = /.+?(?:[。！？!?]+|\.(?=\s|$)|$)/gu;
 
-  const slice = value.slice(0, MAX_DESCRIPTION);
-  const lastSpace = slice.lastIndexOf(' ');
-  const head = lastSpace > 0 ? slice.slice(0, lastSpace) : slice;
+const splitSentences = (text: string): string[] =>
+  text
+    .split(/\n+/)
+    .flatMap((line) => line.match(SENTENCE_PATTERN) ?? [])
+    .map(collapseWhitespace)
+    .filter((sentence) => sentence !== '');
 
-  return `${head.trimEnd()}…`;
+// Cuts a single over-long sentence on the latest soft break (、， or space) within
+// MAX_DESCRIPTION, falling back to a hard cut, and appends an ellipsis.
+const cutLongSentence = (sentence: string): string => {
+  const slice = sentence.slice(0, MAX_DESCRIPTION);
+  const softBreak = Math.max(slice.lastIndexOf('、'), slice.lastIndexOf('，'), slice.lastIndexOf(' '));
+  const head = softBreak > 0 ? slice.slice(0, softBreak + 1) : slice;
+
+  return `${head.trimEnd().replace(/[、，,]$/u, '')}…`;
 };
 
-// The body excerpt: plain text from the rich-text body, collapsed and truncated.
+// Packs whole sentences up to MAX_DESCRIPTION so the description ends on a sentence
+// boundary. Only when the first sentence alone is too long does it fall back to a
+// soft cut with an ellipsis.
+const truncate = (text: string): string => {
+  const sentences = splitSentences(text);
+  const [first] = sentences;
+  if (first === undefined) return '';
+  if (first.length > MAX_DESCRIPTION) return cutLongSentence(first);
+
+  const packed = sentences.reduce<{ value: string; done: boolean }>(
+    (acc, sentence) => {
+      if (acc.done) return acc;
+      const next = acc.value === '' ? sentence : `${acc.value} ${sentence}`;
+      if (next.length > MAX_DESCRIPTION) return { ...acc, done: true };
+
+      return { value: next, done: false };
+    },
+    { value: '', done: false },
+  );
+
+  return packed.value;
+};
+
+// The body excerpt: plain text from the rich-text body, cut on a sentence boundary.
 // Returns undefined when the body is absent or yields no text.
 const bodyExcerpt = (body?: SerializedEditorState): string | undefined => {
-  const text = collapseWhitespace(extractPlainText(body));
+  const text = truncate(extractPlainText(body, '\n'));
   if (text === '') return undefined;
 
-  return truncate(text);
+  return text;
 };
 
 // First non-empty: meta → field candidates → body excerpt → generic fallback.

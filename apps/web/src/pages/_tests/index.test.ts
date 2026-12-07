@@ -29,10 +29,12 @@ vi.mock('../../features/log/lib/fetch-external-posts', () => ({ fetchExternalPos
 const render = async (): Promise<string> => (await renderPage(HomePage, '/')).text();
 
 describe('/ (home)', () => {
-  it('uses the root default title and the home description', async () => {
+  it('uses the home title and the home description', async () => {
     const html = await render();
-    expect(html).toContain('<title>napochaan</title>');
-    expect(html).toContain('<meta name="description" content="DJ・VJ・グラフィック・デジタル制作。napochaan の個人サイト。"');
+    expect(html).toContain('<title>napochaan — DJ・VJ・グラフィック・デジタル制作</title>');
+    expect(html).toContain(
+      '<meta name="description" content="DJ・VJ・グラフィック・デジタル制作を行う napochaan の個人サイト。出演・リリース・制作実績(works)、お知らせ、ブログ、活動ログ、ギャラリーをまとめています。"',
+    );
     expect(html).toContain('<link rel="canonical" href="http://localhost:8788"');
   });
 
@@ -92,7 +94,12 @@ describe('/ (home)', () => {
     expect(graph).toMatchObject({
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'WebSite', url: 'http://localhost:8788', name: 'napochaan', description: 'DJ・VJ・グラフィック・デジタル制作。napochaan の個人サイト。' },
+        {
+          '@type': 'WebSite',
+          url: 'http://localhost:8788',
+          name: 'napochaan',
+          description: 'DJ・VJ・グラフィック・デジタル制作を行う napochaan の個人サイト。出演・リリース・制作実績(works)、お知らせ、ブログ、活動ログ、ギャラリーをまとめています。',
+        },
         { '@type': 'Person', name: 'napochaan', sameAs: ['https://x.com/naporin24690', 'https://github.com/naporin0624', 'https://zenn.dev/naporin24690', 'https://booth2booth.com'] },
       ],
     });

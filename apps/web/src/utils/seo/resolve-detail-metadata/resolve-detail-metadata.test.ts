@@ -87,6 +87,38 @@ describe('resolveDetailMetadata', () => {
     expect(description.includes('  ')).toBe(false);
   });
 
+  const excerptOf = (paragraphs: string[]): string | undefined =>
+    resolveDetailMetadata({ docTitle: 'doc', path: '/news/x', body: richTextFromParagraphs(paragraphs), genericDescription: 'お知らせ', defaultImage: '/og-default.png' }).description;
+
+  it('ends a Japanese body excerpt on a sentence boundary instead of mid-sentence', () => {
+    const first = `${'あ'.repeat(50)}。`;
+    const second = `${'い'.repeat(50)}。`;
+    const third = `${'う'.repeat(50)}。`;
+
+    expect(excerptOf([`${first}${second}${third}`])).toBe(`${first} ${second}`);
+  });
+
+  it('treats ！ ？ and ASCII sentence ends as boundaries and keeps v1.2 intact', () => {
+    const a = `${'a'.repeat(60)}!`;
+    const b = `v1.2 ${'b'.repeat(70)}.`;
+
+    expect(excerptOf([`${a} ${b}`])).toBe(a);
+    expect(excerptOf(['See v1.2 now.'])).toBe('See v1.2 now.');
+  });
+
+  it('cuts at a line break between blocks', () => {
+    const line1 = 'あ'.repeat(70);
+    const line2 = 'い'.repeat(70);
+
+    expect(excerptOf([line1, line2])).toBe(line1);
+  });
+
+  it('soft-cuts a single over-long sentence at 、 with an ellipsis', () => {
+    const long = `${'あ'.repeat(80)}、${'い'.repeat(80)}。`;
+
+    expect(excerptOf([long])).toBe(`${'あ'.repeat(80)}…`);
+  });
+
   it('falls back to the generic description when nothing else is available', () => {
     const meta = resolveDetailMetadata({
       docTitle: 'doc',
