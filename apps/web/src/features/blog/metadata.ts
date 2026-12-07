@@ -35,11 +35,18 @@ export const blogDetailMetadata = (post: Post, slug: string): Metadata => {
     seo: post.seo,
     body: post.body,
     descriptionCandidates: [post.excerpt],
+    section: { name: 'blog', path: '/blog' },
+    publishedTime: post.date,
+    modifiedTime: post.updatedAt,
     genericDescription: '記事',
     defaultImage: '/og-default.png',
     markdown: `/blog/${slug}.md`,
   });
   if (metadata.openGraph === undefined) return metadata;
 
-  return { ...metadata, structuredData: { type: 'blogPosting', headline: post.title, datePublished: post.date }, openGraph: { ...metadata.openGraph, images: [ogImageEntry('blog', slug)] } };
+  return {
+    ...metadata,
+    structuredData: { type: 'blogPosting', headline: post.title, datePublished: post.date, dateModified: post.updatedAt },
+    openGraph: { ...metadata.openGraph, images: [ogImageEntry('blog', slug)] },
+  };
 };

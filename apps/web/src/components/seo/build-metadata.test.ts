@@ -213,3 +213,47 @@ describe('buildMetadata — structured data (JSON-LD)', () => {
     expect(resolved.jsonLD).toMatchObject({ '@graph': [{ '@type': 'WebSite', url: 'https://www.napochaan.com', description: 'home' }, { '@type': 'Person' }] });
   });
 });
+
+describe('buildMetadata — detail page SEO', () => {
+  const detail = () =>
+    buildMetadata(
+      resolveDetailMetadata({
+        docTitle: 'post',
+        path: '/blog/a',
+        descriptionCandidates: ['line one\n\nline   two'],
+        section: { name: 'blog', path: '/blog' },
+        publishedTime: '2026-01-02',
+        modifiedTime: '2026-02-03T00:00:00.000Z',
+        genericDescription: '記事',
+        defaultImage: '/og-default.png',
+      }),
+      PROD,
+    );
+
+  it('emits og:type article with published / modified times', () => {
+    expect(detail().openGraph).toMatchObject({ type: 'article', publishedTime: '2026-01-02', modifiedTime: '2026-02-03T00:00:00.000Z' });
+  });
+
+  it('collapses newlines and runs of spaces in every description', () => {
+    const resolved = detail();
+    expect(resolved.description).toBe('line one line two');
+    expect(resolved.openGraph.description).toBe('line one line two');
+    expect(resolved.twitter.description).toBe('line one line two');
+  });
+
+  it('builds a BreadcrumbList home > section > page with absolute URLs', () => {
+    expect(detail().breadcrumbLD).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'home', item: PROD },
+        { '@type': 'ListItem', position: 2, name: 'blog', item: `${PROD}/blog` },
+        { '@type': 'ListItem', position: 3, name: 'post', item: `${PROD}/blog/a` },
+      ],
+    });
+  });
+
+  it('emits no canonical for noindex pages (404 / 500)', () => {
+    expect(buildMetadata({ noindex: true }, PROD).canonical).toBeUndefined();
+  });
+});

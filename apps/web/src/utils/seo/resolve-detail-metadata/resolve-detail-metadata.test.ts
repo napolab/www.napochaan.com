@@ -140,7 +140,7 @@ describe('resolveDetailMetadata', () => {
 
     const openGraph = meta.openGraph;
     const type = openGraph !== null && openGraph !== undefined && 'type' in openGraph ? openGraph.type : undefined;
-    expect(type).toBe('website');
+    expect(type).toBe('article');
     expect(openGraph?.siteName).toBe('napochaan');
     expect(openGraph?.locale).toBe('ja_JP');
     expect(openGraph?.url).toBe('/works/w1');

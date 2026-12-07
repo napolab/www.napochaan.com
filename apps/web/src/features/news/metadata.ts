@@ -34,11 +34,18 @@ export const newsDetailMetadata = (item: NewsItem, slug: string): Metadata => {
     path: `/news/${slug}`,
     seo: item.seo,
     body: item.body,
+    section: { name: 'news', path: '/news' },
+    publishedTime: item.date,
+    modifiedTime: item.updatedAt,
     genericDescription: 'お知らせ',
     defaultImage: '/og-default.png',
     markdown: `/news/${slug}.md`,
   });
   if (metadata.openGraph === undefined) return metadata;
 
-  return { ...metadata, structuredData: { type: 'blogPosting', headline: item.title, datePublished: item.date }, openGraph: { ...metadata.openGraph, images: [ogImageEntry('news', slug)] } };
+  return {
+    ...metadata,
+    structuredData: { type: 'blogPosting', headline: item.title, datePublished: item.date, dateModified: item.updatedAt },
+    openGraph: { ...metadata.openGraph, images: [ogImageEntry('news', slug)] },
+  };
 };
