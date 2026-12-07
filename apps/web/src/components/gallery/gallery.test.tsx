@@ -52,6 +52,6 @@ describe('Gallery', () => {
   it('sizes each cell by its grid area', async () => {
     const screen = await render(<Gallery items={[{ id: 'w', src: '/w.jpg', alt: 'w', width: 1600, height: 900, area: 'wide' }]} />);
     const img = screen.container.querySelector('img');
-    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) 787px, 67vw');
+    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) 723px, (min-width: 768px) calc((100vw - 96px) * 4 / 6), calc((100vw - 64px) * 4 / 6)');
   });
 });
