@@ -71,10 +71,18 @@ describe('buildJSONLD — creativeWork', () => {
       dateCreated: '2024-03-15',
       inLanguage: 'ja',
       url: page.url,
+      mainEntityOfPage: page.url,
       image: page.image,
       author: { '@type': 'Person', name: 'napochaan', url: ORIGIN },
     });
     expect(buildJSONLD({ type: 'creativeWork', name: 'Work' }, page)).not.toHaveProperty('dateCreated');
+  });
+});
+
+describe('buildJSONLD — dateModified / mainEntityOfPage', () => {
+  it('adds dateModified when known, and mainEntityOfPage to CreativeWork', () => {
+    expect(buildJSONLD({ type: 'blogPosting', headline: 'P', datePublished: '2026-01-02', dateModified: '2026-02-03' }, page)).toMatchObject({ dateModified: '2026-02-03' });
+    expect(buildJSONLD({ type: 'creativeWork', name: 'W', dateModified: '2026-02-03' }, page)).toMatchObject({ dateModified: '2026-02-03', mainEntityOfPage: page.url });
   });
 });
 

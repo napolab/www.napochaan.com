@@ -7,7 +7,13 @@ import { profileLinks } from '../../../features/home/profile-links';
 // against the page's already-resolved canonical URL, description and OG image, so the
 // JSON-LD never builds a second URL path. Person data is deploy-constant (no CMS read).
 
-export type StructuredDataInput = { type: 'home' } | { type: 'blogPosting'; headline: string; datePublished: string } | { type: 'creativeWork'; name: string; dateCreated?: string };
+export type StructuredDataInput =
+  | { type: 'home' }
+  | { type: 'blogPosting'; headline: string; datePublished: string; dateModified?: string }
+  | { type: 'creativeWork'; name: string; dateCreated?: string; dateModified?: string };
+
+// One breadcrumb step; `path` is root-relative (or absolute) and resolved by the caller.
+export type BreadcrumbItem = { name: string; url: string };
 
 // The resolved page facts the descriptor is combined with (all absolute URLs).
 export type StructuredDataPage = {
@@ -50,6 +56,7 @@ type BlogPostingNode = {
   headline: string;
   description: string;
   datePublished: string;
+  dateModified?: string;
   inLanguage: string;
   url: string;
   mainEntityOfPage: string;
@@ -63,13 +70,21 @@ type CreativeWorkNode = {
   name: string;
   description: string;
   dateCreated?: string;
+  dateModified?: string;
   inLanguage: string;
   url: string;
+  mainEntityOfPage: string;
   image?: string;
   author: PersonRef;
 };
 
-export type JSONLD = HomeGraph | BlogPostingNode | CreativeWorkNode;
+type BreadcrumbListNode = {
+  '@context': string;
+  '@type': 'BreadcrumbList';
+  itemListElement: { '@type': 'ListItem'; position: number; name: string; item: string }[];
+};
+
+export type JSONLD = HomeGraph | BlogPostingNode | CreativeWorkNode | BreadcrumbListNode;
 
 const personID = (origin: string): string => `${origin}/#person`;
 
@@ -99,6 +114,8 @@ const buildHome = (page: StructuredDataPage): HomeGraph => ({
   ],
 });
 
+const optionalModified = (dateModified: string | undefined): { dateModified?: string } => (dateModified === undefined ? {} : { dateModified });
+
 const optionalImage = (image: string | undefined): { image?: string } => (image === undefined ? {} : { image });
 
 const buildBlogPosting = (input: Extract<StructuredDataInput, { type: 'blogPosting' }>, page: StructuredDataPage): BlogPostingNode => ({
@@ -107,6 +124,7 @@ const buildBlogPosting = (input: Extract<StructuredDataInput, { type: 'blogPosti
   headline: input.headline,
   description: page.description,
   datePublished: input.datePublished,
+  ...optionalModified(input.dateModified),
   inLanguage: LANGUAGE,
   url: page.url,
   mainEntityOfPage: page.url,
@@ -120,8 +138,10 @@ const buildCreativeWork = (input: Extract<StructuredDataInput, { type: 'creative
   name: input.name,
   description: page.description,
   ...(input.dateCreated === undefined ? {} : { dateCreated: input.dateCreated }),
+  ...optionalModified(input.dateModified),
   inLanguage: LANGUAGE,
   url: page.url,
+  mainEntityOfPage: page.url,
   ...optionalImage(page.image),
   author: author(page.origin),
 });
@@ -136,6 +156,12 @@ export const buildJSONLD = (input: StructuredDataInput, page: StructuredDataPage
       return buildCreativeWork(input, page);
   }
 };
+
+export const buildBreadcrumbJSONLD = (items: readonly BreadcrumbItem[]): JSONLD => ({
+  '@context': CONTEXT,
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: item.name, item: item.url })),
+});
 
 // JSON for a `<script type="application/ld+json">` body: `<` is escaped so a CMS
 // string like `</script>` cannot end the element (JSON.parse still reads it back).

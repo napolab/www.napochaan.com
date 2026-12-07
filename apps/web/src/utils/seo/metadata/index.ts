@@ -26,6 +26,9 @@ export type Metadata = {
     title: string;
     description?: string;
     images?: OpenGraphImage[];
+    // article:published_time / article:modified_time (ISO), only for type 'article'.
+    publishedTime?: string;
+    modifiedTime?: string;
   };
   twitter?: {
     card: 'summary' | 'summary_large_image';
@@ -36,4 +39,7 @@ export type Metadata = {
   // schema.org JSON-LD descriptor, resolved by buildMetadata against the page's
   // canonical / description / OG image (see ../json-ld).
   structuredData?: StructuredDataInput;
+  // BreadcrumbList steps (home → section → page), root-relative paths; resolved to
+  // absolute URLs by buildMetadata.
+  breadcrumb?: { name: string; path: string }[];
 };

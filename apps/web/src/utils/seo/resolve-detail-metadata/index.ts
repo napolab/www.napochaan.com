@@ -28,6 +28,11 @@ export type ResolveDetailMetadataArgs = {
   genericDescription: string;
   // Accepted but ignored — see `imageCandidates`.
   defaultImage: string;
+  // The section the page belongs to (e.g. blog), for the BreadcrumbList.
+  section?: { name: string; path: string };
+  // ISO dates for article:published_time / article:modified_time (when known).
+  publishedTime?: string;
+  modifiedTime?: string;
   // Optional path of the page's `.md` twin, surfaced as a text/markdown alternate.
   markdown?: string;
 };
@@ -102,12 +107,14 @@ const bodyExcerpt = (body?: SerializedEditorState): string | undefined => {
 };
 
 // First non-empty: meta → field candidates → body excerpt → generic fallback.
-const resolveDescription = (args: ResolveDetailMetadataArgs): string => {
+const pickDescription = (args: ResolveDetailMetadataArgs): string => {
   const fromCandidates = firstNonEmpty([args.seo?.description, ...(args.descriptionCandidates ?? [])]);
   if (fromCandidates !== undefined) return fromCandidates;
 
   return bodyExcerpt(args.body) ?? args.genericDescription;
 };
+
+const resolveDescription = (args: ResolveDetailMetadataArgs): string => collapseWhitespace(pickDescription(args));
 
 // Builds a Next `Metadata` object from the admin `meta` group with content-derived
 // fallbacks. When `meta.title` is set it is the complete title (bypasses the root
@@ -126,13 +133,16 @@ export const resolveDetailMetadata = (args: ResolveDetailMetadataArgs): Metadata
     description,
     alternates: args.markdown === undefined ? { canonical: args.path } : { canonical: args.path, types: { 'text/markdown': [{ url: args.markdown, title: args.docTitle }] } },
     openGraph: {
-      type: 'website',
+      type: 'article',
       siteName: SITE_NAME,
       locale: 'ja_JP',
       url: args.path,
       title: displayTitle,
       description,
+      ...(args.publishedTime === undefined ? {} : { publishedTime: args.publishedTime }),
+      ...(args.modifiedTime === undefined ? {} : { modifiedTime: args.modifiedTime }),
     },
+    ...(args.section === undefined ? {} : { breadcrumb: [{ name: 'home', path: '/' }, args.section, { name: args.docTitle, path: args.path }] }),
     twitter: { card: 'summary_large_image', title: displayTitle, description },
   };
 };

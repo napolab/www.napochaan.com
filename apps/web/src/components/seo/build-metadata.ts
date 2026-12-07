@@ -1,5 +1,5 @@
 import { isProductionHost } from '@utils/is-production-host';
-import { buildJSONLD } from '@utils/seo/json-ld';
+import { buildBreadcrumbJSONLD, buildJSONLD } from '@utils/seo/json-ld';
 
 import type { JSONLD } from '@utils/seo/json-ld';
 import type { Metadata } from '@utils/seo/metadata';
@@ -57,6 +57,8 @@ export type ResolvedMetadata = {
     url: string;
     locale: string;
     images: ResolvedImage[];
+    publishedTime?: string;
+    modifiedTime?: string;
   };
   twitter: {
     card: 'summary' | 'summary_large_image';
@@ -66,6 +68,8 @@ export type ResolvedMetadata = {
   };
   // schema.org JSON-LD, only for pages that pass `structuredData`.
   jsonLD: JSONLD | undefined;
+  // BreadcrumbList JSON-LD, only for pages that pass `breadcrumb`.
+  breadcrumbLD: JSONLD | undefined;
 };
 
 const ICONS: Icon[] = [
@@ -82,6 +86,9 @@ const absolute = (url: string, origin: string): string => {
 
 const resolveImages = (images: readonly ResolvedImage[], origin: string): ResolvedImage[] => images.map((image) => ({ ...image, url: absolute(image.url, origin) }));
 
+// CMS text carries hard line breaks; meta descriptions are single-line.
+const normalizeText = (value: string): string => value.replace(/\s+/g, ' ').trim();
+
 const resolveTitle = (title: MetadataInput['title']): string => {
   if (title === undefined) return SITE_NAME;
   if (typeof title === 'string') return `${title}${TITLE_SUFFIX}`;
@@ -92,6 +99,8 @@ const resolveTitle = (title: MetadataInput['title']): string => {
 // Next merged a page's `alternates` over the root's (`canonical: '/'`) as one object:
 // a page that sets `alternates` without `canonical` (live /gallery: feed only) emits none.
 const resolveCanonical = (input: MetadataInput, origin: string): string | undefined => {
+  // 404 / 500 are not indexable pages: no canonical, only noindex.
+  if (input.noindex === true) return undefined;
   if (input.alternates === undefined) return absolute('/', origin);
   if (input.alternates.canonical === undefined) return undefined;
 
@@ -130,6 +139,8 @@ const resolveOpenGraph = (input: MetadataInput, origin: string): ResolvedMetadat
     url: absolute(og.url, origin),
     locale: og.locale,
     images: resolveImages(og.images ?? [], origin),
+    ...(og.publishedTime === undefined ? {} : { publishedTime: og.publishedTime }),
+    ...(og.modifiedTime === undefined ? {} : { modifiedTime: og.modifiedTime }),
   };
 };
 
@@ -146,7 +157,7 @@ const resolveTwitter = (input: MetadataInput, origin: string, pageOgImages: Reso
           origin,
         );
 
-  return { card: twitter.card, title: twitter.title, description: twitter.description, images };
+  return { card: twitter.card, title: twitter.title, description: twitter.description === undefined ? undefined : normalizeText(twitter.description), images };
 };
 
 const resolveJSONLD = (input: MetadataInput, origin: string, description: string, openGraph: ResolvedMetadata['openGraph']): JSONLD | undefined => {
@@ -155,9 +166,15 @@ const resolveJSONLD = (input: MetadataInput, origin: string, description: string
   return buildJSONLD(input.structuredData, { origin, url: resolveCanonical(input, origin) ?? openGraph.url, description, image: openGraph.images[0]?.url });
 };
 
+const resolveBreadcrumb = (input: MetadataInput, origin: string): JSONLD | undefined => {
+  if (input.breadcrumb === undefined) return undefined;
+
+  return buildBreadcrumbJSONLD(input.breadcrumb.map((item) => ({ name: item.name, url: absolute(item.path, origin) })));
+};
+
 export const buildMetadata = (input: MetadataInput, origin: string): ResolvedMetadata => {
   const openGraph = resolveOpenGraph(input, origin);
-  const description = input.description ?? SITE_DESCRIPTION;
+  const description = normalizeText(input.description ?? SITE_DESCRIPTION);
 
   return {
     title: resolveTitle(input.title),
@@ -166,8 +183,9 @@ export const buildMetadata = (input: MetadataInput, origin: string): ResolvedMet
     robots: resolveRobots(input, origin),
     alternates: resolveAlternates(input, origin),
     icons: ICONS,
-    openGraph,
+    openGraph: openGraph.description === undefined ? openGraph : { ...openGraph, description: normalizeText(openGraph.description) },
     twitter: resolveTwitter(input, origin, input.openGraph === undefined ? [] : openGraph.images),
     jsonLD: resolveJSONLD(input, origin, description, openGraph),
+    breadcrumbLD: resolveBreadcrumb(input, origin),
   };
 };

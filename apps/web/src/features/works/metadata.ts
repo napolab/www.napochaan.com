@@ -36,11 +36,18 @@ export const workDetailMetadata = (work: WorkRow, slug: string): Metadata => {
     body: work.body,
     descriptionCandidates: [work.description],
     imageCandidates: [work.thumbnail?.src],
+    section: { name: 'works', path: '/works' },
+    publishedTime: work.date,
+    modifiedTime: work.updatedAt,
     genericDescription: 'works',
     defaultImage: '/og-default.png',
     markdown: `/works/${slug}.md`,
   });
   if (metadata.openGraph === undefined) return metadata;
 
-  return { ...metadata, structuredData: { type: 'creativeWork', name: work.title, dateCreated: work.date }, openGraph: { ...metadata.openGraph, images: [ogImageEntry('works', slug)] } };
+  return {
+    ...metadata,
+    structuredData: { type: 'creativeWork', name: work.title, dateCreated: work.date, dateModified: work.updatedAt },
+    openGraph: { ...metadata.openGraph, images: [ogImageEntry('works', slug)] },
+  };
 };
