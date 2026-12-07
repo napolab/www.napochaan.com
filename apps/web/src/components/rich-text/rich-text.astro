@@ -33,7 +33,7 @@ const { data, class: className } = Astro.props;
 const segments = segmentRichText(data);
 ---
 
-<div class={clsx(styles.root, className)}>
+<div class={clsx(styles.root, className)} data-link-location="article_body">
   {
     segments.map((segment) => {
       switch (segment.kind) {

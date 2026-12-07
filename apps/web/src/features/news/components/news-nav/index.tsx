@@ -40,7 +40,7 @@ const NavSlot = ({ slot }: { slot: Slot }) => {
 // index. A Server Component — `@components/link` is a styled RSC anchor.
 export const NewsNav = ({ prev, next }: Props) => {
   return (
-    <nav className={s.root} aria-label="news pagination">
+    <nav className={s.root} aria-label="news pagination" data-link-location="adjacent_nav">
       <div className={s.pager}>
         <NavSlot slot={toSlot('prev', prev)} />
         <NavSlot slot={toSlot('next', next)} />

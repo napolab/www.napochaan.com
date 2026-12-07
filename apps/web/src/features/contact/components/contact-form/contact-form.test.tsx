@@ -109,3 +109,10 @@ describe('ContactForm', () => {
     await expect.element(page.getByLabelText('name / お名前')).toHaveValue('napochaan');
   });
 });
+
+describe('ContactForm analytics hook', () => {
+  it('names the form for the Zaraz contact_form_start tracker', async () => {
+    const { container } = await render(<ContactForm turnstileSiteKey="test" />);
+    expect(container.querySelector('form')?.getAttribute('data-form-name')).toBe('contact');
+  });
+});

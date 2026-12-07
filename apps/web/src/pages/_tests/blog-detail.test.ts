@@ -65,7 +65,7 @@ describe('/blog/[slug]', () => {
   it('keeps the TOC body headings as direct children of the rich-text container', async () => {
     const html = await (await render('a.b')).text();
     const body = html.slice(html.indexOf('data-toc-body'));
-    expect(body).toMatch(/<astro-slot>\s*<div class="[^"]+">\s*<p/);
+    expect(body).toMatch(/<astro-slot>\s*<div class="[^"]+"[^>]*>\s*<p/);
   });
 
   it('hydrates only client leaves (QuoteShare wraps the body, ShareBar, scramble / copy-hash leaves)', async () => {

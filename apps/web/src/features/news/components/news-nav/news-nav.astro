@@ -19,7 +19,7 @@ const { prev, next } = Astro.props;
 const slots = [toSlot('prev', prev), toSlot('next', next)];
 ---
 
-<nav class={styles.root} aria-label="news pagination">
+<nav class={styles.root} aria-label="news pagination" data-link-location="adjacent_nav">
   <div class={styles.pager}>
     {
       slots.map((slot) => {

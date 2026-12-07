@@ -24,7 +24,7 @@ const slots = [
 ] as const;
 ---
 
-<nav class={s.root} aria-label="works pagination">
+<nav class={s.root} aria-label="works pagination" data-link-location="adjacent_nav">
   <div class={s.pager}>
     {
       slots.map(({ side, work }) =>

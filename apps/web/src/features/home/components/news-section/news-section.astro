@@ -14,7 +14,7 @@ type Props = {
 const { items } = Astro.props;
 ---
 
-<section class={styles.root}>
+<section class={styles.root} data-link-location="home_news">
   <SectionHeading no="01" moreHref="/news">news<ScrambleText slot="more" text="$ tail news" /></SectionHeading>
   {/* news = curated important notices; the home feed shows the top 5 (pinned first, then newest), full list at /news. */}
   <ol class={styles.log}>

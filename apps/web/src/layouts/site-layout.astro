@@ -35,9 +35,11 @@ import '@themes/global.css';
 type Props = {
   metadata: MetadataInput;
   bodyClass?: string;
+  // 'not_found' on the 404 screen: tells the Zaraz page context (see @utils/zaraz).
+  pageKind?: 'not_found';
 };
 
-const { metadata, bodyClass } = Astro.props;
+const { metadata, bodyClass, pageKind } = Astro.props;
 const resolved = buildMetadata(metadata, await getRequestOrigin());
 // Stamped on the server so SysBar's clock renders in SSR; under Workers Cache it is
 // the cache-generation time and snaps to the live clock once the <sys-bar> element
@@ -77,7 +79,7 @@ const initialTime = formatClock();
     <script is:inline set:html={rootStateCarryScriptHTML.__html} />
     <ClientRouter />
   </head>
-  <body class={clsx(themeRoot, bodyClass)}>
+  <body class={clsx(themeRoot, bodyClass)} data-page-kind={pageKind}>
     <LoadingOverlay />
     <ShellBackdrop />
     <div data-cursor-surface class={stage}>
@@ -88,6 +90,16 @@ const initialTime = formatClock();
     <CursorPresence />
   </body>
 </html>
+
+<script>
+  // Zaraz (GA4) page context: content_type / content_slug on every astro:page-load,
+  // link_location on capture-phase clicks, page_not_found, contact_form_start. A bundled
+  // module script (not inline), so the frame-ancestors-only CSP is untouched; it runs once
+  // per document and `window.zaraz` is read lazily (absent locally / on stg / with blockers).
+  import { bindZaraz } from '@utils/zaraz/bind-zaraz';
+
+  bindZaraz(window);
+</script>
 
 <script>
   // WebMCP: expose read-only / navigation tools to in-browser agents
