@@ -37,4 +37,10 @@ describe('public/_headers', () => {
     const rules = await loadRules();
     expect(rules.get(path)?.get('cache-control')).toBe(PAGE_CACHE_POLICIES.cms);
   });
+
+  // Unhashed static images: a day in the browser + stale-while-revalidate, never immutable.
+  it.each(['/icon.png', '/apple-icon.png', '/og-default.png', '/og/*'])('%s is cached for a day with stale-while-revalidate', async (path) => {
+    const rules = await loadRules();
+    expect(rules.get(path)?.get('cache-control')).toBe('public, max-age=86400, stale-while-revalidate=604800');
+  });
 });
