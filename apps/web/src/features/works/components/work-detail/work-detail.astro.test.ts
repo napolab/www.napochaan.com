@@ -24,6 +24,12 @@ describe('work-detail.astro', () => {
     expect(html).toContain('graphic / 2024');
   });
 
+  it('loads the hero image eagerly with high fetch priority (LCP)', async () => {
+    const html = await renderComponent(WorkDetail, { props: { work, url } });
+    expect(html).toMatch(/<img [^>]*loading="eager"/);
+    expect(html).toMatch(/<img [^>]*fetchpriority="high"/i);
+  });
+
   it('renders the type and year meta line', async () => {
     const html = await renderComponent(WorkDetail, { props: { work, url } });
     expect(html).toMatch(/<p class="[^"]+">graphic · 2024<\/p>/);

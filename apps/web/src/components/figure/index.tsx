@@ -38,6 +38,8 @@ export type Props = {
   // 85% of that column) since the frame (styles.css.ts) never renders it larger
   // than that. See sizes.ts.
   sizes?: string;
+  // Above-the-fold hero (the LCP element): eager + fetchpriority=high instead of lazy.
+  priority?: boolean;
 };
 
 // Cover-variant backdrop source: a tiny, heavily-blurred copy of the same image,
@@ -47,9 +49,11 @@ export const backdropStyle = (src: string): CSSProperties => ({ '--figure-backdr
 // Intrinsic fit caps the frame at the source's real width via this CSS var; fill leaves it unset.
 export const figureWidthStyle = (fit: Props['fit'], width: number): CSSProperties | undefined => (fit === 'intrinsic' ? ({ '--figure-width': `${width}px` } as CSSProperties) : undefined);
 
-export const Figure = ({ src, alt, width, height, caption, placeholder, blurDataURL, variant = 'plain', fit = 'fill', zoomable = false, sizes }: Props) => {
+export const Figure = ({ src, alt, width, height, caption, placeholder, blurDataURL, variant = 'plain', fit = 'fill', zoomable = false, sizes, priority = false }: Props) => {
   const captionClassName = variant === 'cover' ? styles.tag : styles.caption;
-  const image = <Image src={src} alt={alt} width={width} height={height} sizes={resolveSizes(fit, width, sizes)} placeholder={placeholder} blurDataURL={blurDataURL} className={styles.image} />;
+  const image = (
+    <Image src={src} alt={alt} width={width} height={height} sizes={resolveSizes(fit, width, sizes)} priority={priority} placeholder={placeholder} blurDataURL={blurDataURL} className={styles.image} />
+  );
 
   return (
     <figure className={styles.root} data-variant={variant} data-fit={fit} style={figureWidthStyle(fit, width)}>

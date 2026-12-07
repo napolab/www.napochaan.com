@@ -45,6 +45,7 @@ const pathname = Astro.url.pathname;
         width={thumbnail.width}
         height={thumbnail.height}
         variant="cover"
+        priority
         caption={`${work.type} / ${work.year}`}
         placeholder="blur"
         blurDataURL={formatBlurURL(thumbnail.src, { blur: 20 })}
