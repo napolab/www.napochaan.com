@@ -16,6 +16,7 @@ export const worksIndexMetadata: Metadata = resolveSectionMetadata({
   path: '/works',
   feed: WORKS_FEED,
   markdown: '/works.md',
+  breadcrumb: true,
 });
 
 export const worksPageMetadata = (num: string): Metadata =>

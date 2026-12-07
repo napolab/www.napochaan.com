@@ -20,14 +20,13 @@ vi.mock('@lib/cms/gallery', () => ({ findGalleryList: vi.fn(async () => photos) 
 const render = async (): Promise<string> => (await renderPage(GalleryPage, '/gallery')).text();
 
 describe('/gallery', () => {
-  // Live Next: the page set only `alternates.types`, so the root title / description /
-  // card apply and no canonical is emitted.
-  it('keeps the root title and links the feed without a canonical', async () => {
+  it('has its own title, description, canonical and the feed alternate', async () => {
     const html = await render();
-    expect(html).toContain('<title>napochaan</title>');
-    expect(html).toContain('<meta name="description" content="napochaan の個人サイト。"');
+    expect(html).toContain('<title>gallery — napochaan</title>');
+    expect(html).toContain('<meta name="description" content="ギャラリー — フライヤー・VRChat・写真など');
     expect(html).toContain('<link rel="alternate" type="application/rss+xml" href="http://localhost:8788/gallery/rss.xml" title="napochaan — gallery"');
-    expect(html).not.toContain('rel="canonical"');
+    expect(html).toContain('rel="canonical" href="http://localhost:8788/gallery"');
+    expect(html).toContain('"@type":"BreadcrumbList"');
     expect(html).toContain('<meta property="og:image" content="http://localhost:8788/og-default.png"');
   });
 

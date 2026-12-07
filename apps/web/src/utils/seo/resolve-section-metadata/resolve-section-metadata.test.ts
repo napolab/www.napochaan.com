@@ -91,3 +91,13 @@ describe('resolveSectionMetadata', () => {
     });
   });
 });
+
+describe('resolveSectionMetadata breadcrumb', () => {
+  it('adds home → page only when requested', () => {
+    expect(resolveSectionMetadata({ docTitle: 'works', path: '/works' }).breadcrumb).toBeUndefined();
+    expect(resolveSectionMetadata({ docTitle: 'works', path: '/works', breadcrumb: true }).breadcrumb).toEqual([
+      { name: 'home', path: '/' },
+      { name: 'works', path: '/works' },
+    ]);
+  });
+});
