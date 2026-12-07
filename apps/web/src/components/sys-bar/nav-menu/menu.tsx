@@ -6,7 +6,7 @@ import { siteNavItems } from '@utils/nav-items';
 
 import * as styles from '../styles.css';
 import { shouldOpenOnMount } from './handoff';
-import { MENU_LABEL, TriggerFace } from './trigger-face';
+import { MENU_LABEL, MENU_TRIGGER_LABEL, TriggerFace } from './trigger-face';
 
 import type { RefObject } from 'react';
 import type { MenuHandoff } from './handoff';
@@ -48,7 +48,7 @@ export const AriaNavMenu = ({ pathname, handoff }: Props) => {
 
   return (
     <MenuTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button ref={triggerRef} className={styles.menuButton} aria-label={MENU_LABEL}>
+      <Button ref={triggerRef} className={styles.menuButton} aria-label={MENU_TRIGGER_LABEL}>
         <TriggerFace />
       </Button>
       <Popover className={styles.popover}>

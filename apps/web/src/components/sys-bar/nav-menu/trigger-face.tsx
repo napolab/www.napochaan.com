@@ -6,6 +6,10 @@
 // never leaks into the accessible name.
 export const MENU_LABEL = 'グローバルナビゲーション';
 
+// The trigger's accessible name must contain its visible text ("menu", WCAG 2.5.3
+// Label in Name), so it leads with it. The menu itself keeps MENU_LABEL.
+export const MENU_TRIGGER_LABEL = `menu ${MENU_LABEL}`;
+
 export const TriggerFace = () => (
   <>
     <span aria-hidden="true">≡</span> menu
