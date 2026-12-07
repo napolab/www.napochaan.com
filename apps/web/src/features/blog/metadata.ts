@@ -16,6 +16,7 @@ export const blogIndexMetadata: Metadata = resolveSectionMetadata({
   path: '/blog',
   feed: BLOG_FEED,
   markdown: '/blog.md',
+  breadcrumb: true,
 });
 
 export const blogPageMetadata = (num: string): Metadata =>

@@ -18,6 +18,8 @@ export type ResolveSectionMetadataArgs = {
   image?: string;
   // Optional path of the page's `.md` twin, surfaced as a text/markdown alternate.
   markdown?: string;
+  // Emit a home → page BreadcrumbList JSON-LD (index / fixed pages; not paginated views).
+  breadcrumb?: boolean;
 };
 
 const SUFFIX = ' — napochaan';
@@ -48,6 +50,14 @@ export const resolveSectionMetadata = (args: ResolveSectionMetadataArgs): Metada
     title: args.docTitle,
     description: args.description,
     alternates: buildAlternates(args),
+    ...(args.breadcrumb === true
+      ? {
+          breadcrumb: [
+            { name: 'home', path: '/' },
+            { name: args.docTitle, path: args.path },
+          ],
+        }
+      : {}),
     openGraph: {
       type: 'website',
       siteName: SITE_NAME,

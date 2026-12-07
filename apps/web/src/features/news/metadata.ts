@@ -16,6 +16,7 @@ export const newsIndexMetadata: Metadata = resolveSectionMetadata({
   path: '/news',
   feed: NEWS_FEED,
   markdown: '/news.md',
+  breadcrumb: true,
 });
 
 export const newsPageMetadata = (num: string): Metadata =>

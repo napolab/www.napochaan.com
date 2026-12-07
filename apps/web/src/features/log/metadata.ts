@@ -9,4 +9,5 @@ export const logMetadata: Metadata = resolveSectionMetadata({
   path: '/log',
   feed: { url: '/log/rss.xml', title: 'napochaan — log' },
   markdown: '/log.md',
+  breadcrumb: true,
 });

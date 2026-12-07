@@ -1,11 +1,11 @@
+import { resolveSectionMetadata } from '@utils/seo/resolve-section-metadata';
+
 import type { MetadataInput } from '@components/seo/build-metadata';
 
-// Port of the gallery page `metadata`: only the feed alternate. Next merged it over the
-// root, so the root title / description / card apply and no canonical is emitted.
-export const galleryMetadata: MetadataInput = {
-  alternates: {
-    types: {
-      'application/rss+xml': [{ url: '/gallery/rss.xml', title: 'napochaan — gallery' }],
-    },
-  },
-};
+export const galleryMetadata: MetadataInput = resolveSectionMetadata({
+  docTitle: 'gallery',
+  description: 'ギャラリー — フライヤー・VRChat・写真など、2024-2026 の画像をまとめたアーカイブ。',
+  path: '/gallery',
+  feed: { url: '/gallery/rss.xml', title: 'napochaan — gallery' },
+  breadcrumb: true,
+});
