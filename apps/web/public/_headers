@@ -18,6 +18,18 @@
 /apple-icon-12o0cb.png
   Cache-Control: public, max-age=0, s-maxage=31536000
 
+# Unhashed static images (icons, default OG image, wordmark). The Workers Static Assets default
+# is `max-age=0, must-revalidate` (a conditional request on every view); a day in the browser plus
+# a week of stale-while-revalidate cuts those round trips. Not immutable: the filenames are not hashed.
+/icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/apple-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/og-default.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/og/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 # Basic security headers for static assets (the Worker's responses get the same values from
 # worker/middleware/security-headers; src/utils/security-headers asserts they stay identical). No HSTS / CSP /
 # X-Frame-Options on purpose (the cms Live Preview frames the preview pages).
