@@ -14,4 +14,11 @@ describe('FeedLink', () => {
     render(<FeedLink href="/x/rss.xml" label="x の RSS フィード" />);
     await expect.element(page.getByRole('link', { name: 'x の RSS フィード' })).toBeInTheDocument();
   });
+
+  it('keeps the visible "rss · feed" text inside the accessible name (label in name)', async () => {
+    await render(<FeedLink href="/x/rss.xml" label="x の RSS フィード" />);
+    const label = page.getByRole('link', { name: 'x の RSS フィード' }).element().getAttribute('aria-label') ?? '';
+
+    expect(label).toContain('rss · feed');
+  });
 });

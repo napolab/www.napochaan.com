@@ -1,7 +1,7 @@
 import { Button } from 'react-aria-components';
 
 import * as styles from '../styles.css';
-import { MENU_LABEL, TriggerFace } from './trigger-face';
+import { MENU_TRIGGER_LABEL, TriggerFace } from './trigger-face';
 
 import type { ButtonProps } from 'react-aria-components';
 import type { Ref } from 'react';
@@ -17,7 +17,7 @@ type Props = Omit<ButtonProps, 'className' | 'children' | 'aria-label'> & {
 // Rendered by the React NavMenu placeholder (wired with press handlers) and, without a
 // directive, by sys-bar.astro (wired by the <sys-bar> element).
 export const MenuTriggerButton = ({ ref, ...rest }: Props) => (
-  <Button ref={ref} {...rest} className={styles.menuButton} aria-label={MENU_LABEL} aria-haspopup="true" aria-expanded={false}>
+  <Button ref={ref} {...rest} className={styles.menuButton} aria-label={MENU_TRIGGER_LABEL} aria-haspopup="true" aria-expanded={false}>
     <TriggerFace />
   </Button>
 );
