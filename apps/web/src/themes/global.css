@@ -41,6 +41,25 @@
  * swap CLS on the home page drops from 0.0625 to 0.0001 with both fallbacks.
  * Liberation Sans / Arimo are metric-compatible Arial clones (Linux / ChromeOS).
  */
+/*
+ * Metric-matched Latin fallback for the body face (M PLUS 1, @fontsource, swapped in
+ * asynchronously). Before it loads, Latin runs in a body paragraph paint in the system
+ * font, whose advance (Arial xWidthAvg 0.441em) is narrower than M PLUS 1's (0.490em),
+ * so wrapped lines reflow on swap. size-adjust 111% closes that gap; ascent / descent
+ * are M PLUS 1's (1.160 / 0.288) divided by it. unicode-range keeps this to Basic Latin:
+ * Japanese is 1em full-width in both faces and must NOT be scaled, so it still falls
+ * through to system-ui.
+ */
+@font-face {
+  font-family: 'M PLUS 1 Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Arimo');
+  unicode-range: U+0020-007E;
+  size-adjust: 111%;
+  ascent-override: 104.5%;
+  descent-override: 25.9%;
+  line-gap-override: 0%;
+}
+
 @font-face {
   font-family: 'digibop Fallback';
   src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Arimo');
