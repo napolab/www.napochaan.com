@@ -30,5 +30,6 @@ export const projectPost = (doc: Blog, index: string): PostDTO => {
     ...(thumbnail !== undefined && { thumbnail }),
     ...(bodyJSON !== undefined && { bodyJSON }),
     ...(seo !== undefined && { seo }),
+    ...(doc.updatedAt && { updatedAt: doc.updatedAt }),
   };
 };

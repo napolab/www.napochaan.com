@@ -33,14 +33,14 @@ const collectText = (node: unknown): string => {
 
 // Walks `body.root.children`, joining each top-level block's collected text with
 // a single space, then trims. Returns '' when the body is absent or yields nothing.
-export const extractPlainText = (body?: SerializedEditorState): string => {
+export const extractPlainText = (body?: SerializedEditorState, blockSeparator = ' '): string => {
   if (body === undefined) return '';
 
   const blocks = readChildren(body.root);
   const joined = blocks
     .map(collectText)
     .filter((value) => value !== '')
-    .join(' ');
+    .join(blockSeparator);
 
   return joined.trim();
 };

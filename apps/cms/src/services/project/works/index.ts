@@ -31,5 +31,6 @@ export const projectWorkRow = (doc: Work, no: string): WorkRowDTO => {
     ...(description !== undefined && { description }),
     ...(bodyJSON !== undefined && { bodyJSON }),
     ...(seo !== undefined && { seo }),
+    ...(doc.updatedAt && { updatedAt: doc.updatedAt }),
   };
 };
