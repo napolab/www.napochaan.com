@@ -26,6 +26,10 @@ export class WorkNotFoundError extends Error {
   override name = 'WorkNotFoundError' as const;
 }
 
+export class NewsNotFoundError extends Error {
+  override name = 'NewsNotFoundError' as const;
+}
+
 // 指定 id の media が見つからない。thumbnail / image-row cell の両方で使うため、
 // メッセージは呼び出し側が渡す(文言がユースケースごとに異なるため)。
 export class MediaNotFoundError extends Error {
@@ -138,6 +142,7 @@ export type McpToolError =
   | PostNotFoundError
   | LogNotFoundError
   | WorkNotFoundError
+  | NewsNotFoundError
   | MediaNotFoundError
   | UnsupportedBlockError
   | BodyValidationError

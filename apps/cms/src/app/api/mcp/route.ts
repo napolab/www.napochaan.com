@@ -15,13 +15,14 @@ import { MCPUserLookupFailed } from '@lib/mcp/errors';
 import { createMarkdownCodec } from '@lib/mcp/markdown';
 import { registerBlogTools } from '@lib/mcp/tools';
 import { registerLogTools } from '@lib/mcp/tools/logs';
+import { registerNewsTools } from '@lib/mcp/tools/news';
 import { registerWorkTools } from '@lib/mcp/tools/works';
 import { blogEditorFeatures } from '@lib/payload/editor-features';
 import { getPayloadClient } from '@lib/payload/client';
 
 import type { FindUserByEmail, MCPAccessConfig, MCPAuthError } from '@lib/mcp/access-auth';
 import type { AccessUser } from '@napolab/payload-cloudflare-access/resolve-user';
-import type { Blog, User, Work } from '@payload-types';
+import type { Blog, News, User, Work } from '@payload-types';
 import type { JWTPayload, JWTVerifyGetKey } from 'jose';
 import type { Payload } from 'payload';
 
@@ -174,6 +175,13 @@ const serveMCP = async (request: Request, payload: Payload, user: User, signingS
     payload,
     user,
     codec: createMarkdownCodec<NonNullable<Work['body']>>(editorConfig),
+    ...origins,
+  });
+  // news も同じ editor features / 本文パイプライン。
+  registerNewsTools(server, {
+    payload,
+    user,
+    codec: createMarkdownCodec<NonNullable<News['body']>>(editorConfig),
     ...origins,
   });
 

@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   createAccessKeys: vi.fn(),
   registerBlogTools: vi.fn(),
   registerWorkTools: vi.fn(),
+  registerNewsTools: vi.fn(),
 }));
 
 const BASE_ENV = {
@@ -41,6 +42,7 @@ const BASE_ENV = {
 // origin の受け渡し(env → tool deps)だけを見るため、登録関数は spy に差し替える。
 vi.mock('@lib/mcp/tools', () => ({ registerBlogTools: mocks.registerBlogTools }));
 vi.mock('@lib/mcp/tools/works', () => ({ registerWorkTools: mocks.registerWorkTools }));
+vi.mock('@lib/mcp/tools/news', () => ({ registerNewsTools: mocks.registerNewsTools }));
 vi.mock('@lib/payload/client', () => ({
   getPayloadClient: mocks.getPayloadClient,
 }));
@@ -113,13 +115,14 @@ describe('POST /api/mcp', () => {
   });
 
   describe('origins', () => {
-    it('hands WEB_ORIGIN / CMS_ORIGIN from the Cloudflare env to the blog and works tools', async () => {
+    it('hands WEB_ORIGIN / CMS_ORIGIN from the Cloudflare env to the blog, works and news tools', async () => {
       const response = await POST(withAssertion(await appToken()));
 
       expect(response.status).toBe(200);
       const origins = { webOrigin: 'https://stg.napochaan.com', cmsOrigin: 'https://cms-stg.napochaan.com' };
       expect(mocks.registerBlogTools).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ ...origins, signingSecret: 'test-payload-secret' }));
       expect(mocks.registerWorkTools).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(origins));
+      expect(mocks.registerNewsTools).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(origins));
     });
   });
 
