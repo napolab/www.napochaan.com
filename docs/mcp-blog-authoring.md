@@ -72,6 +72,18 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 - `bodyMarkdown` は任意。書き方(`![media:<id>](alt)`、image-row フェンス、table、newTab ポリシー)は blog の `create_post` / `update_post` と完全に同じ。本文未設定の work は `get_work` が `bodyMarkdown: ""` を返す
 - `update_work` は指定したフィールドだけを draft version として保存する。公開版への反映は `publish_work` が必要
 
+## news 更新
+
+既存のお知らせ(`news` collection)の本文・title などを MCP から更新できる。ツールは `list_news` / `get_news` / `update_news` / `publish_news` の 4 つ(作成・削除ツールは無い。新規作成と削除は admin UI で行う)。
+
+1. `list_news`(publishedAt 降順、draft 含む)で `id` を確認する
+2. `get_news`(`id` か `slug`)で本文を Markdown で取得する
+3. `update_news`(指定フィールドだけ draft version として保存。`title` / `bodyMarkdown` / `category` / `publishedAt`(YYYY-MM-DD)/ `pinned` / `url`(`null` で外す)/ `slug`)
+4. `publish_news`(最新 draft の全フィールドを再送して公開。`/news/<slug>` の URL が返り、web のキャッシュは collection の hook が purge する)
+
+- `bodyMarkdown` の書き方は blog / works と同じ。省略すると本文に触らない。MCP 非対応 block を含む本文は `bodyEditable: false` となり、`bodyMarkdown` での上書きは reject される
+- 公開済みのお知らせを `update_news` しただけでは公開版は変わらない。`publish_news` が必要
+
 ## アクセス失効(漏洩時)
 
 認可は Access 側にあるので、KV の grant / token を消す手順は無い（`OAUTH_KV` は廃止）。恒久的に効く順に:
