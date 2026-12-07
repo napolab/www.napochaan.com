@@ -17,3 +17,11 @@
   Cache-Control: public, max-age=0, s-maxage=31536000
 /apple-icon-12o0cb.png
   Cache-Control: public, max-age=0, s-maxage=31536000
+
+# Basic security headers for static assets (the Worker's responses get the same values from
+# worker/middleware/security-headers; src/utils/security-headers asserts they stay identical). No HSTS / CSP /
+# X-Frame-Options on purpose (the cms Live Preview frames the preview pages).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

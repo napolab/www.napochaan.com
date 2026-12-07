@@ -3,6 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createWorkerApp } from './app';
 
 describe('createWorkerApp', () => {
+  it('adds the basic security headers to page responses and to pathPolicy redirects', async () => {
+    const app = createWorkerApp(vi.fn(async () => new Response('html')));
+    for (const path of ['/some-page', '/blog/preview/1']) {
+      const response = await app.request(path);
+      expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+      expect(response.headers.get('Permissions-Policy')).toContain('camera=()');
+    }
+  });
+
   it('falls through unrelated paths to the mounted handler', async () => {
     const handlerFetch = vi.fn(async () => new Response('next', { status: 200 }));
     const app = createWorkerApp(handlerFetch);
