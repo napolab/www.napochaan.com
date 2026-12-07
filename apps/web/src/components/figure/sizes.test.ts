@@ -6,19 +6,30 @@ import { describe, expect, it } from 'vitest';
 import { resolveSizes } from './sizes';
 
 describe('resolveSizes', () => {
-  it('caps at the full content column for the default fill fit', () => {
-    expect(resolveSizes('fill', 1600, undefined)).toBe('(min-width: 1180px) 1180px, 100vw');
+  // The 1180px stage minus its 96px desktop gutters: the column is 1084px, not 1180px.
+  it('spans the real content column for a 16:9 fill fit', () => {
+    expect(resolveSizes('fill', 1600, undefined, 900)).toBe('(min-width: 1180px) 1084px, (min-width: 768px) calc(100vw - 96px), calc(100vw - 64px)');
   });
 
-  it('caps at the source width for an intrinsic fit narrower than the 85% column cap', () => {
-    expect(resolveSizes('intrinsic', 400, undefined)).toBe('(min-width: 1180px) 400px, min(400px, 85vw)');
+  it('assumes the full frame when the height is unknown', () => {
+    expect(resolveSizes('fill', 1600, undefined)).toBe(resolveSizes('fill', 1600, undefined, 900));
   });
 
-  // The intrinsic frame renders at `min(var(--figure-width), 85%)` of the content
-  // column (styles.css.ts), so a source wider than 1180 * 0.85 ≈ 1003px never
-  // actually renders at its own width — the cap must switch to the column ratio.
-  it('caps at the 85% column cap for an intrinsic fit wider than the cap', () => {
-    expect(resolveSizes('intrinsic', 2400, undefined)).toBe('(min-width: 1180px) 1003px, min(2400px, 85vw)');
+  // A portrait source is contained in the 16:9 frame, so it renders at frameHeight * aspect.
+  it('scales a portrait fill fit by its contained width', () => {
+    expect(resolveSizes('fill', 840, undefined, 1796)).toBe('(min-width: 1180px) 285px, (min-width: 768px) calc((100vw - 96px) * 0.263), calc((100vw - 64px) * 0.263)');
+  });
+
+  it('caps an intrinsic fit at its own contained width when narrower than the 85% column', () => {
+    expect(resolveSizes('intrinsic', 400, undefined, 300)).toBe(
+      '(min-width: 1180px) min(300px, 691px), (min-width: 768px) min(300px, calc((100vw - 96px) * 0.6375)), min(300px, calc((100vw - 64px) * 0.6375))',
+    );
+  });
+
+  it('keeps the 85% column ratio for an intrinsic fit wider than the cap', () => {
+    expect(resolveSizes('intrinsic', 2400, undefined, 1600)).toBe(
+      '(min-width: 1180px) min(2026px, 778px), (min-width: 768px) min(2026px, calc((100vw - 96px) * 0.7174)), min(2026px, calc((100vw - 64px) * 0.7174))',
+    );
   });
 
   it('lets a caller override sizes regardless of fit', () => {

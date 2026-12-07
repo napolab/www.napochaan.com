@@ -81,7 +81,9 @@ describe('imageRowBlockConverters image-row', () => {
     const images = container.querySelectorAll('img');
     expect(images).toHaveLength(2);
     for (const img of images) {
-      expect(img.getAttribute('sizes')).toBe('(min-width: 1388px) 500px, (min-width: 565px) 42vw, 66vw');
+      expect(img.getAttribute('sizes')).toBe(
+        '(min-width: 1180px) 460px, (min-width: 768px) calc((100vw - 96px) * 0.425), (min-width: 629px) calc((100vw - 64px) * 0.425), calc((100vw - 64px) * 0.85)',
+      );
     }
   });
 

@@ -39,12 +39,13 @@ const captionOf = (caption: unknown, fallbackAlt: string): string | undefined =>
 // never label-less (same policy as the single-upload converter). `zoomable` makes
 // the cell a tap target that opens the shared gallery Lightbox, matching the
 // standalone in-body image.
-// The row is 85% of the 1180px content column, so each cell above that breakpoint is
-// half of that: 1180 * 0.85 / 2 ≈ 500px. Below it the cells share the row once the
-// row's OWN container (not the viewport) clears the 480px container query in
-// styles.css.ts — since the row is 85% of the viewport-ish column, that fires at
-// roughly 480 / 0.85 ≈ 565px viewport.
-export const IMAGE_ROW_CELL_SIZES = '(min-width: 1388px) 500px, (min-width: 565px) 42vw, 66vw';
+// The row is 85% of the content column (viewport minus the stage gutters, 64px below
+// 768px / 96px from it, capped at 1084px), so each cell above that breakpoint is half
+// of that: 1084 * 0.85 / 2 ≈ 460px. Below it the cells share the row once the row's OWN
+// container (not the viewport) clears the 480px container query in styles.css.ts —
+// 0.85 * (vw - 64) >= 480 at roughly 629px viewport. Narrower than that a cell is the
+// whole row.
+export const IMAGE_ROW_CELL_SIZES = '(min-width: 1180px) 460px, (min-width: 768px) calc((100vw - 96px) * 0.425), (min-width: 629px) calc((100vw - 64px) * 0.425), calc((100vw - 64px) * 0.85)';
 
 export type ImageRowFigure = PopulatedImage & { readonly caption: string | undefined };
 

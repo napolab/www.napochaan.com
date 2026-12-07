@@ -52,7 +52,17 @@ export const figureWidthStyle = (fit: Props['fit'], width: number): CSSPropertie
 export const Figure = ({ src, alt, width, height, caption, placeholder, blurDataURL, variant = 'plain', fit = 'fill', zoomable = false, sizes, priority = false }: Props) => {
   const captionClassName = variant === 'cover' ? styles.tag : styles.caption;
   const image = (
-    <Image src={src} alt={alt} width={width} height={height} sizes={resolveSizes(fit, width, sizes)} priority={priority} placeholder={placeholder} blurDataURL={blurDataURL} className={styles.image} />
+    <Image
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      sizes={resolveSizes(fit, width, sizes, height)}
+      priority={priority}
+      placeholder={placeholder}
+      blurDataURL={blurDataURL}
+      className={styles.image}
+    />
   );
 
   return (
