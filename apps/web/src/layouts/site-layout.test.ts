@@ -127,10 +127,12 @@ describe('site-layout.astro', () => {
   // WebMCP tools (src/utils/webmcp) register from one bundled module script: a deferred
   // module, so it never blocks render, and Astro runs it once per document (ClientRouter
   // soft navigations do not re-run it), so each tool registers exactly once.
-  it('bundles the WebMCP registration script once', () => {
-    expect(count(state.html, 'site-layout.astro?astro&type=script')).toBe(1);
+  // The Zaraz binder (src/utils/zaraz) is the second bundled module script, same rules.
+  it('bundles the WebMCP and Zaraz scripts once each', () => {
+    expect(count(state.html, 'site-layout.astro?astro&type=script')).toBe(2);
     const source = readFileSync(new URL('./site-layout.astro', import.meta.url), 'utf8');
     expect(source).toContain('registerWebMCPTools(');
+    expect(source).toContain('bindZaraz(window)');
   });
 
   // The persisted SysBar is rendered for the request path: the server marks the

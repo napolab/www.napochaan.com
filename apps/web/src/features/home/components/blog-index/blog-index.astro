@@ -18,7 +18,7 @@ type Props = {
 const { id, posts } = Astro.props;
 ---
 
-<section id={id} class={styles.root}>
+<section id={id} class={styles.root} data-link-location="home_blog">
   <SectionHeading no="05" moreHref="/blog">blog<ScrambleText slot="more" text="$ cat blog/" /></SectionHeading>
   <ol class={styles.list}>
     {

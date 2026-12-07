@@ -55,7 +55,7 @@ export const Pagination = ({ currentPage, totalPages, href }: Props) => {
     currentPage < totalPages ? { variant: 'link', page: currentPage + 1, href, label: '次のページ', rel: 'next', glyph: '›' } : { variant: 'disabled', label: '次のページ', glyph: '›' };
 
   return (
-    <nav aria-label="ページネーション" className={styles.root}>
+    <nav aria-label="ページネーション" className={styles.root} data-link-location="pagination">
       <Step {...prev} />
 
       {items.map((item, index) =>

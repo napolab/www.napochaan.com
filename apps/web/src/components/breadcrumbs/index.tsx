@@ -14,7 +14,7 @@ type Props = {
 
 export const Breadcrumbs = ({ items }: Props) => {
   return (
-    <nav aria-label="パンくず" className={styles.root}>
+    <nav aria-label="パンくず" className={styles.root} data-link-location="breadcrumbs">
       <ol className={styles.list}>
         {items.map((item, index) => {
           const isFirst = index === 0;

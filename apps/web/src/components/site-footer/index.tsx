@@ -10,7 +10,7 @@ type Props = {
 
 export const SiteFooter = ({ buildId }: Props) => {
   return (
-    <footer className={styles.root}>
+    <footer className={styles.root} data-link-location="footer">
       <FooterNav />
       <div className={styles.meta}>
         <span>© 2026 napochaan — graphic / digital</span>

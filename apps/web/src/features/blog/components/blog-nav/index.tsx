@@ -41,7 +41,7 @@ const NavSlot = ({ slot }: { slot: Slot }) => {
 // Server Component built on the shared `Link`; the scramble is the hover signal.
 export const BlogNav = ({ prev, next }: Props) => {
   return (
-    <nav className={s.root} aria-label="blog pagination">
+    <nav className={s.root} aria-label="blog pagination" data-link-location="adjacent_nav">
       <div className={s.pager}>
         <NavSlot slot={toSlot('prev', prev)} />
         <NavSlot slot={toSlot('next', next)} />

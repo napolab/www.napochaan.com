@@ -87,7 +87,7 @@ export const WorksArchive = ({ works }: Props) => {
   const groups = groupByYear(works);
 
   return (
-    <section className={s.root} aria-label="works archive">
+    <section className={s.root} aria-label="works archive" data-link-location="list">
       {groups.map((group, index) => (
         <Fragment key={group.year}>
           {/* Non-sticky hash target at the year's natural position. The spine

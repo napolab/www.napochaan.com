@@ -64,7 +64,7 @@ const RelatedItem = ({ work }: { work: RelatedWork }) => {
 // client island because react-aria's Link needs the RouterProvider context.
 export const RelatedWorks = ({ works }: Props) => {
   return (
-    <section className={s.root} aria-labelledby="related-heading">
+    <section className={s.root} aria-labelledby="related-heading" data-link-location="related">
       <h2 id="related-heading" className={s.heading}>
         related / 関連
       </h2>

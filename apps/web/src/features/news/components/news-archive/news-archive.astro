@@ -30,7 +30,7 @@ type Props = {
 const { groups } = Astro.props;
 ---
 
-<div class={styles.root}>
+<div class={styles.root} data-link-location="list">
   {
     groups.map((group) => (
       <section class={styles.group} aria-labelledby={`news-${group.key}`}>

@@ -22,7 +22,7 @@ const { id, photos } = Astro.props;
 const pathname = Astro.url.pathname;
 ---
 
-<section id={id} class={styles.root}>
+<section id={id} class={styles.root} data-link-location="home_gallery">
   <SectionHeading no="04" href="/gallery" moreHref="/gallery"><ScrambleText text="gallery" /><ScrambleText slot="more" text="$ open gallery/" /></SectionHeading>
   <GalleryIsland client:visible pathname={pathname} props={{ items: toGalleryItems(photos) }} />
 </section>

@@ -15,7 +15,7 @@ type Props = {
 const { posts } = Astro.props;
 ---
 
-<ol class={styles.list}>
+<ol class={styles.list} data-link-location="list">
   {
     posts.map((post) => (
       <li>

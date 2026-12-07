@@ -15,7 +15,7 @@ const { items } = Astro.props;
 const lastIndex = items.length - 1;
 ---
 
-<nav aria-label="パンくず" class={styles.root}>
+<nav aria-label="パンくず" class={styles.root} data-link-location="breadcrumbs">
   <ol class={styles.list}>
     {
       items.map((item, index) =>

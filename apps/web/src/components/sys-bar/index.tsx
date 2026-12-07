@@ -43,7 +43,7 @@ export const SysBar = ({ initialTime }: { initialTime: string }) => {
 
   return (
     <>
-      <header className={styles.root}>
+      <header className={styles.root} data-link-location="header">
         <div className={styles.navRow}>
           {/* Inline slots. Each one collapses out of the row at its own width
               (right-to-left, blog → index); whatever is hidden is reached through

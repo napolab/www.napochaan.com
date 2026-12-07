@@ -27,7 +27,7 @@ const { works } = Astro.props;
 const titleClass = clsx(link({ tone: 'accent', underline: true, hideOutsideFocusRing: true }), s.title);
 ---
 
-<section class={s.root} aria-labelledby="related-heading">
+<section class={s.root} aria-labelledby="related-heading" data-link-location="related">
   <h2 id="related-heading" class={s.heading}>related / 関連</h2>
   <ul class={s.list}>
     {

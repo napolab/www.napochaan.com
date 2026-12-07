@@ -32,7 +32,7 @@ type Props = {
 // that decodes on hover). The row layout itself lives in the shared NewsRow.
 export const NewsArchive = ({ groups }: Props) => {
   return (
-    <div className={s.root}>
+    <div className={s.root} data-link-location="list">
       {groups.map((group) => (
         <section key={group.key} className={s.group} aria-labelledby={`news-${group.key}`}>
           <h2 id={`news-${group.key}`} className={s.year}>

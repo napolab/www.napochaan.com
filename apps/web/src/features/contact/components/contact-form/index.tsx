@@ -57,7 +57,7 @@ export const ContactForm = ({ turnstileSiteKey }: ContactFormProps) => {
   }
 
   return (
-    <Form action={formAction} validationErrors={state.fieldErrors} className={styles.form}>
+    <Form action={formAction} data-form-name="contact" validationErrors={state.fieldErrors} className={styles.form}>
       {state.status === 'error' && state.message !== undefined ? (
         <p role="alert" className={styles.formError}>
           {state.message}

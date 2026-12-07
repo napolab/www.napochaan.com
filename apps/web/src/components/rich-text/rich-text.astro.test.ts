@@ -80,6 +80,7 @@ describe('rich-text.astro', () => {
   it('renders the same markup as the React RichText for the colophon sample', async () => {
     const data: SerializedEditorState = { root: { ...richTextSample.root, children: richTextSample.root.children.filter((node) => !JSON.stringify(node).includes('"blockType":"Code"')) } };
     const html = await renderComponent(RichText, { props: { data } });
-    expect(stripIslands(html)).toBe(renderReactMarkup(RichTextReact, { data }));
+    // The Astro twin tags its root for Zaraz's link_location; the React original has no such hook.
+    expect(stripIslands(html).replace(' data-link-location="article_body"', '')).toBe(renderReactMarkup(RichTextReact, { data }));
   });
 });

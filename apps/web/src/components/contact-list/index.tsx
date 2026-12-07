@@ -17,7 +17,7 @@ type Props = {
 // for hover so the resting row stays quiet.
 export const ContactList = ({ items }: Props) => {
   return (
-    <ul className={styles.root}>
+    <ul className={styles.root} data-link-location="contact_direct">
       {items.map((item) => (
         <li key={item.label}>
           <a className={styles.link} href={item.href} target="_blank" rel="noopener noreferrer">

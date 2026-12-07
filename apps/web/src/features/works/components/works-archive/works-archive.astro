@@ -36,7 +36,7 @@ const spineStyle = (index: number): string => `--spine-index:${index}`;
 const ambientStyle = (src: string): string => `--thumb:url(${formatBlurURL(src, { blur: 40, width: 96, quality: 40 })})`;
 ---
 
-<section class={s.root} aria-label="works archive">
+<section class={s.root} aria-label="works archive" data-link-location="list">
   {
     groups.map((group, index) => (
       <>
