@@ -10,7 +10,7 @@ import { Figure } from './index';
 const base = { src: '/m/a.jpg', alt: 'alt a', width: 640, height: 360, caption: 'cap', variant: 'cover' as const };
 const cases = [
   { ...base, fit: 'intrinsic' as const },
-  { ...base, sizes: '(min-width: 1388px) 500px, 66vw' },
+  { ...base, sizes: '(min-width: 1180px) 460px, 66vw' },
 ];
 
 describe('figure.astro', () => {

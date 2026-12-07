@@ -64,22 +64,22 @@ describe('Figure', () => {
   it('passes a content-column sizes attribute by default', async () => {
     const screen = await render(<Figure src="/a.jpg" alt="a" width={1600} height={900} />);
     const img = screen.container.querySelector('img');
-    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) 1180px, 100vw');
+    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) 1084px, (min-width: 768px) calc(100vw - 96px), calc(100vw - 64px)');
   });
 
   it('caps sizes at the intrinsic width for fit="intrinsic" when narrower than the 85% column cap', async () => {
     const screen = await render(<Figure src="/a.jpg" alt="a" width={400} height={300} variant="cover" fit="intrinsic" />);
     const img = screen.container.querySelector('img');
-    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) 400px, min(400px, 85vw)');
+    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) min(300px, 691px), (min-width: 768px) min(300px, calc((100vw - 96px) * 0.6375)), min(300px, calc((100vw - 64px) * 0.6375))');
   });
 
   // The intrinsic frame renders at `min(var(--figure-width), 85%)` of the content
-  // column (styles.css.ts), so a source wider than 1180 * 0.85 ≈ 1003px never
+  // column (styles.css.ts), so a source wider than 1084 * 0.85 ≈ 921px never
   // actually renders at its own width — the sizes attribute must cap there too.
   it('caps sizes at the 85% column cap for fit="intrinsic" when the source is wider than the cap', async () => {
     const screen = await render(<Figure src="/a.jpg" alt="a" width={2400} height={1600} variant="cover" fit="intrinsic" />);
     const img = screen.container.querySelector('img');
-    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) 1003px, min(2400px, 85vw)');
+    expect(img?.getAttribute('sizes')).toBe('(min-width: 1180px) min(2026px, 778px), (min-width: 768px) min(2026px, calc((100vw - 96px) * 0.7174)), min(2026px, calc((100vw - 64px) * 0.7174))');
   });
 
   it('lets a caller override sizes', async () => {
