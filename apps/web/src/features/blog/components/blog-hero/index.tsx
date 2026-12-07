@@ -24,6 +24,7 @@ export const BlogHero = ({ thumbnail, title, caption }: Props) => {
         width={thumbnail.width}
         height={thumbnail.height}
         variant="cover"
+        priority
         caption={caption}
         placeholder="blur"
         blurDataURL={formatBlurURL(thumbnail.src, { blur: 20 })}

@@ -87,4 +87,16 @@ describe('Figure', () => {
     const img = screen.container.querySelector('img');
     expect(img?.getAttribute('sizes')).toBe('50vw');
   });
+
+  it('lazy-loads by default and loads eager with high fetch priority when priority is set', async () => {
+    const { container, rerender } = await render(<Figure src="/x.jpg" alt="flyer" width={200} height={200} />);
+    const image = () => container.querySelector('img');
+
+    expect(image()?.getAttribute('loading')).toBe('lazy');
+    expect(image()?.getAttribute('fetchpriority')).toBeNull();
+
+    await rerender(<Figure src="/x.jpg" alt="flyer" width={200} height={200} priority />);
+    expect(image()?.getAttribute('loading')).toBe('eager');
+    expect(image()?.getAttribute('fetchpriority')).toBe('high');
+  });
 });

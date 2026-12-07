@@ -25,4 +25,12 @@ describe('BlogHero', () => {
 
     expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
+
+  it('loads the hero image eagerly with high fetch priority (it is the LCP element)', async () => {
+    const { container } = await render(<BlogHero thumbnail={thumbnail} title="t" caption="2026.06.10" />);
+
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('loading')).toBe('eager');
+    expect(img?.getAttribute('fetchpriority')).toBe('high');
+  });
 });
