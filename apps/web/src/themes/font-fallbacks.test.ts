@@ -48,8 +48,18 @@ describe('metric-matched fallbacks for the async Typekit faces', () => {
     }
   });
 
+  it('puts a Basic-Latin-only metric-matched Arial fallback right after the body web font', () => {
+    expect(tokens.fonts.body.value).toMatch(/^var\(--font-mplus1\), "M PLUS 1 Fallback",/);
+    const [block] = fontFaceBlocks('M PLUS 1 Fallback');
+    if (block === undefined) throw new Error('M PLUS 1 Fallback @font-face is missing from global.css');
+    expect(localSources(block)).toEqual(expect.arrayContaining(['Arial', 'Liberation Sans', 'Arimo']));
+    // Japanese is full-width in both faces: scaling it would itself cause a shift.
+    expect(block).toMatch(/unicode-range:\s*U\+0020-007E/);
+    expect(block).toMatch(/size-adjust:\s*111%/);
+  });
+
   it('keeps the fallbacks local-only (global.css is render-blocking)', () => {
-    for (const block of [...fontFaceBlocks('digibop Fallback'), ...fontFaceBlocks('config-mono-vf Fallback')]) {
+    for (const block of [...fontFaceBlocks('digibop Fallback'), ...fontFaceBlocks('config-mono-vf Fallback'), ...fontFaceBlocks('M PLUS 1 Fallback')]) {
       expect(block).not.toMatch(/url\(/);
     }
   });

@@ -153,7 +153,9 @@ export const tokens = defineTokens({
     // "digibop Fallback" is a metric-matched Arial (see global.css @font-face) so the
     // pre-swap wordmark / headings occupy digibop's box — kills the Typekit swap CLS.
     display: { value: '"digibop", "digibop Fallback", system-ui, sans-serif' },
-    body: { value: 'var(--font-mplus1), system-ui, -apple-system, sans-serif' },
+    // "M PLUS 1 Fallback" is a Basic-Latin-only metric-matched Arial (global.css) so the
+    // pre-swap body text wraps like the swapped one.
+    body: { value: 'var(--font-mplus1), "M PLUS 1 Fallback", system-ui, -apple-system, sans-serif' },
     // "config-mono-vf Fallback" is a metric-matched Courier New (see global.css
     // @font-face) inserted before ui-monospace so the pre-swap fallback occupies
     // config-mono-vf's exact line box — kills the font-swap CLS (SysBar reflow).
