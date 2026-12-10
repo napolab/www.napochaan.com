@@ -1,0 +1,21 @@
+---
+// `.astro` X post embed with NO React island: the React XEmbed (./index.tsx) rendered
+// server-side without a directive — a <figure> holding the fallback link card — wrapped
+// in the `<x-embed>` custom element (./element.ts), which lazily loads X's widgets.js
+// near the viewport and mounts the post. The script below is bundled with this
+// component only, so pages without an X post never load the element or widgets.js.
+import { XEmbed } from './index';
+import * as styles from './styles.css';
+
+import type { XEmbedProps } from './index';
+
+type Props = XEmbedProps;
+
+const { url, caption, post } = Astro.props;
+---
+
+<x-embed class={styles.element} status-id={post.statusID}><XEmbed url={url} caption={caption} post={post} /></x-embed><script>
+  import { defineXEmbedElement } from './element';
+
+  defineXEmbedElement();
+</script>

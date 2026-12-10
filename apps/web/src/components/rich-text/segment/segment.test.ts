@@ -50,6 +50,20 @@ describe('segmentRichText', () => {
     expect(segment.figures).toEqual([{ url: '/m/a.jpg', alt: 'alt a', width: 640, height: 360, caption: 'one' }]);
   });
 
+  it('splits out X post embeds with the parsed post and caption', () => {
+    const x = { type: 'block', fields: { id: 'x', blockType: 'x-embed', url: 'https://x.com/jack/status/20', caption: 'first' }, format: '', version: 2 };
+    const segments = segmentRichText(doc([paragraph('a'), x, paragraph('b')]));
+    expect(segments.map((segment) => segment.kind)).toEqual(['static', 'x-embed', 'static']);
+    const [, segment] = segments;
+    if (segment?.kind !== 'x-embed') throw new Error('expected an x-embed');
+    expect(segment.embed).toEqual({ url: 'https://x.com/jack/status/20', caption: 'first', post: { statusID: '20', screenName: 'jack' } });
+  });
+
+  it('drops an X embed whose URL cannot be parsed (renders nothing, like the converter)', () => {
+    const x = { type: 'block', fields: { id: 'x', blockType: 'x-embed', url: 'https://example.com/a' }, format: '', version: 2 };
+    expect(segmentRichText(doc([paragraph('a'), x, paragraph('b')])).map((segment) => segment.kind)).toEqual(['static']);
+  });
+
   it('keeps other blocks (code, youtube) in the static run', () => {
     const code = { type: 'block', fields: { id: 'c', blockType: 'Code', code: 'x', language: 'ts' }, format: '', version: 2 };
     expect(segmentRichText(doc([paragraph('a'), code])).map((segment) => segment.kind)).toEqual(['static']);

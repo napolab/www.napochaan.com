@@ -189,6 +189,34 @@ describe('createPost', () => {
     expect(payload.create).not.toHaveBeenCalled();
   });
 
+  it('accepts the captioned X link syntax and hands the raw markdown to the codec', async () => {
+    const { payload, codec, deps } = createDeps();
+    payload.findByID.mockResolvedValue({ id: 5 }); // thumbnail exists
+    payload.create.mockResolvedValue({ id: 14, slug: 'x' });
+    const handlers = createBlogToolHandlers(deps);
+    const bodyMarkdown = ['intro', '', '[VJ](https://x.com/naporitan/status/1234567890123456789)', '', 'outro'].join('\n');
+    const result = await handlers.createPost({ title: 't', slug: 'x', excerpt: 'e', thumbnailMediaID: 5, bodyMarkdown });
+
+    expect(result.isError).toBeUndefined();
+    expect(codec.toLexical).toHaveBeenCalledWith(bodyMarkdown);
+  });
+
+  it('rejects a bare emphasis-prone X URL line with a recovery hint', async () => {
+    // 単独行の https://x.com/_a_/status/1 は lexical の italic transformer に分割されて
+    // 埋め込みにならず URL も壊れる(実測)。x-embed plugin の validateFences が
+    // Payload に届く前に回復指示つきで拒否する(mcp-write-strict)。
+    const { payload, deps } = createDeps();
+    payload.findByID.mockResolvedValue({ id: 5 }); // thumbnail exists
+    const handlers = createBlogToolHandlers(deps);
+    const bodyMarkdown = ['intro', '', 'https://x.com/_a_/status/1', '', 'outro'].join('\n');
+    const result = await handlers.createPost({ title: 't', slug: 's5', excerpt: 'e', thumbnailMediaID: 5, bodyMarkdown });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('[キャプション](URL)');
+    expect(result.content[0]?.text).toContain('\\_ / \\* / \\` / \\~');
+    expect(payload.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a missing thumbnail', async () => {
     const { payload, deps } = createDeps();
     payload.findByID.mockResolvedValue(null);

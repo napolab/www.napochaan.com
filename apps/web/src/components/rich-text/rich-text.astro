@@ -6,6 +6,9 @@
 //                `<copy-hash-button>` element, no island (`anchored`: it scrolls to its
 //                heading and writes the fragment itself).
 //   - upload / image-row: static figure markup + the Lightbox island (figure.astro).
+//   - x-embed:   static XEmbed figure (fallback link card) inside the `<x-embed>`
+//                element, which lazily mounts the post with X's widgets.js. Its script
+//                is bundled with x-embed.astro, so only pages with a post load it.
 // Every block stays a direct child of the container, so `:first-child` / `:last-child`
 // margins and the blog TOC's `:nth-child(N of :is(h2, h3))` timelines keep working.
 // Links stay plain anchors (ClientRouter intercepts them), as in the React RichText.
@@ -18,6 +21,7 @@ import * as anchoredStyles from './converters/heading/anchored-heading/styles.cs
 import * as headingStyles from './converters/heading/styles.css';
 import { IMAGE_ROW_CELL_SIZES } from './converters/image-row';
 import * as imageRowStyles from './converters/image-row/styles.css';
+import XEmbed from './converters/x-embed/x-embed.astro';
 import { RichTextNodes } from './index';
 import { segmentRichText } from './segment';
 import * as styles from './styles.css';
@@ -58,6 +62,8 @@ const segments = segmentRichText(data);
               ))}
             </div>
           );
+        case 'x-embed':
+          return <XEmbed {...segment.embed} />;
       }
     })
   }

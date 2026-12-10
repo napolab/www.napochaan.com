@@ -58,6 +58,20 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 - image-row を含む既存記事も `get_post` で本文(フェンス込みの Markdown)を取得でき、`update_post` で編集できる(`bodyEditable: true` が返る)。
 - フェンス内は「ちょうど2行」の `![media:<id>](caption)` のみ許可。それ以外の行数や、存在しない media id を指定すると `create_post` / `update_post` がエラーを返す。
 
+### X(旧 Twitter)のポストを埋め込む
+
+前後を空行にした単独行に、X のポスト URL だけを書くと埋め込みになる(動画付きポストも可)。キャプションを付けるときは `[キャプション](URL)` にする:
+
+    https://x.com/naporitan/status/1234567890123456789
+
+    [VJ 映像](https://x.com/naporitan/status/1234567890123456789)
+
+- 受け付ける URL は `https://x.com/<ユーザー名>/status/<ID>`、`https://twitter.com/...`(`www.` / `mobile.` も可)、`https://x.com/i/status/<ID>`。`?s=20` などの query は付いていてもよい。
+- 文中のインラインリンクは埋め込みにならず、通常のリンクのまま残る。
+- 素の URL 行に対になる `_` / `*` / `~` / `` ` `` が入っていると(例: ユーザー名 `_foo_`、`?t=_x_`)、Markdown の強調・取り消し線・インラインコードとして解釈されて URL が壊れるため、`create_post` / `update_post` がエラーを返す。その場合は `\_` / `\*` / `\~` / `` \` `` とバックスラッシュでエスケープする(例: `https://x.com/\_foo\_/status/<ID>` — 保存される URL は `_foo_` のまま)か、`[キャプション](URL)` で書く。
+- キャプションも同じで、対になる `_` / `*` / `~` / `` ` ``(例: `@_napo_`)があると書式に食われて記号が消えるため、エスケープしていないとエラーになる。`[@\_napo\_ の VJ](URL)` のようにエスケープする。
+- `get_post` はこうした URL / キャプションをエスケープ済みの形で返す。そのまま `update_post` に渡せば、URL(ユーザー名・query 込み)もキャプションも 1 文字も変わらない。YouTube 埋め込みも同じ規則。
+
 ## works 入稿
 
 `/works` に載る制作物(`works` collection)も MCP から入稿できる。ツールは `list_works` / `get_work` / `create_work` / `update_work` / `publish_work` の 5 つ(削除ツールは無い — ポートフォリオの誤削除を避けるため、削除は admin UI で行う)。

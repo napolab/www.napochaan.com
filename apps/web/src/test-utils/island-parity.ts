@@ -23,6 +23,7 @@ export const CLIENT_LEAF_ELEMENTS = [
   'sys-bar',
   'typewriter-text',
   'typography-band',
+  'x-embed',
 ] as const;
 
 // `(?![\\w-])` instead of `\\b`: a tag boundary, so `cursor-presence` never matches a

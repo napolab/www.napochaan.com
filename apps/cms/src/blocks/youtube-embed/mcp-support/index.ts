@@ -1,7 +1,7 @@
-import { fenceOpeningLines, splitCodeFences } from '@lib/mcp/markdown/code-fences';
+import { fenceOpeningLines } from '@lib/mcp/markdown/code-fences';
+import { createEmbedEmphasisValidator } from '@lib/mcp/markdown/embed-emphasis';
 
 import { youtubeEmbedProvider } from '../embed-provider';
-import { isEmphasisProne, unescapeEmphasis } from '../emphasis';
 import { parseYouTubeVideoID } from '../parse-url';
 
 import type { McpBlockSupport } from '@lib/mcp/markdown/block-support';
@@ -14,8 +14,9 @@ const syntaxHelp = [
   '[キャプション](URL) 形式ならキャプション付き埋め込み。',
   'URL は https の watch?v= / youtu.be / /embed/ のいずれか(11 文字の動画 ID)。',
   '文中のインラインリンクは通常のリンクのまま埋め込みにならない。',
-  '注意: 素の URL 行に対になる _ や *(例: 動画 ID _abcdefghi_、?t=_x_)があると強調として解釈されて壊れるため拒否される。',
-  'その場合は \\_ / \\* とエスケープする(例: https://youtu.be/\\_abcdefghi\\_)か、[キャプション](URL) で書く。例:',
+  '注意: 素の URL 行に対になる _ / * / ~ / `(例: 動画 ID _abcdefghi_、?t=_x_)があると強調などの書式として解釈されて壊れるため拒否される。',
+  'その場合は \\_ / \\* / \\` / \\~ とエスケープする(例: https://youtu.be/\\_abcdefghi\\_)か、[キャプション](URL) で書く。',
+  'キャプションに対になる _ / * / ~ / `(例: @_napo_)があると書式に食われて記号が消えるため拒否される。キャプション側も \\_ / \\* / \\` / \\~ とエスケープする(例: [@\\_napo\\_ のライブ](URL))。例:',
   'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   '',
   '[ライブ映像](https://youtu.be/dQw4w9WgXcQ)',
@@ -36,28 +37,17 @@ const legacyFenceErrors = (markdown: string): string[] =>
         `\`\`\`youtube-embed フェンス構文は廃止されました。YouTube 埋め込みは前後を空行にした単独行の URL、またはキャプション付きなら [キャプション](URL)(標準 Markdown リンク構文)で書いてください。該当行: ${line}`,
     );
 
-// 単独行(trim 後の行全体)が YouTube URL かつ強調として分割されうる形なら違反。
-// YouTube URL かどうかはエスケープを戻した形で判定する(\_ 入りの行も URL として見る)。
-// エスケープ済みの区切りは isEmphasisProne が数えないので、export の出力は通る。
-const isBrokenStandaloneURL = (line: string): boolean => {
-  const trimmed = line.trim();
+const ESCAPE_HINT = '_ / * / ` / ~ を \\_ / \\* / \\` / \\~ とエスケープ';
 
-  return parseYouTubeVideoID(unescapeEmphasis(trimmed)) !== undefined && isEmphasisProne(trimmed);
-};
-
-const emphasisHintFor = (line: string): string =>
-  `YouTube URL を単独行に書くと、URL 中の対になる _ / * が強調として解釈されて URL が壊れ、埋め込みになりません。_ / * を \\_ / \\* とエスケープする(例: https://youtu.be/\\_abcdefghi\\_)か、[キャプション](URL) 形式で書いてください。該当行: ${line}`;
-
-// 単独行の emphasis-prone な URL は convertMarkdownToLexical の italic/bold transformer に
-// 複数 text node へ分割され(実測)、link-embed transform が単一 URL として拾えず URL ごと
-// 黙って壊れる。mcp-write-strict の方針どおり、Payload に届く前に回復指示つきで拒否する。
-// ``` フェンス内は例示テキストなので走査しない(splitCodeFences の text セグメントだけ)。
-const emphasisErrors = (markdown: string): string[] =>
-  splitCodeFences(markdown)
-    .filter((segment) => segment.kind === 'text')
-    .flatMap((segment) => segment.text.split('\n'))
-    .filter(isBrokenStandaloneURL)
-    .map(emphasisHintFor);
+// 単独行の URL / [キャプション](URL) が書式として分割・消失する形の拒否(@lib/mcp/markdown/embed-emphasis)。
+// YouTube URL かどうかは provider と同じ parseYouTubeVideoID で判定する。
+const emphasisErrors = createEmbedEmphasisValidator({
+  isEmbedURL: (url) => parseYouTubeVideoID(url) !== undefined,
+  bareURLHint: (line) =>
+    `YouTube URL を単独行に書くと、URL 中の対になる _ / * / ~ / \` が強調などの書式として解釈されて URL が壊れ、埋め込みになりません。${ESCAPE_HINT}する(例: https://youtu.be/\\_abcdefghi\\_)か、[キャプション](URL) 形式で書いてください。該当行: ${line}`,
+  captionHint: (line) =>
+    `YouTube 埋め込みのキャプションに対になる _ / * / ~ / \` があると、書式として解釈されて記号が消えます。キャプション内の${ESCAPE_HINT}してください(例: [@\\_napo\\_ のライブ](URL))。該当行: ${line}`,
+});
 
 const validateFences = (markdown: string): string[] => [...legacyFenceErrors(markdown), ...emphasisErrors(markdown)];
 

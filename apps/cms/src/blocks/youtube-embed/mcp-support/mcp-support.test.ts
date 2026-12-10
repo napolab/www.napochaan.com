@@ -87,10 +87,56 @@ describe('youtubeEmbedMcpSupport.validateFences', () => {
       expect(youtubeEmbedMcpSupport.validateFences(['```bash', PRONE, '```'].join('\n'))).toEqual([]);
     });
 
-    it('accepts every caption-less export of an emphasis-prone URL (get_post output passes update_post)', () => {
-      for (const url of [PRONE, 'https://youtu.be/__abcdefgh_', `${URL_HTTPS}&t=_x_`, `${URL_HTTPS}&t=*x*`, 'https://www.youtube.com/watch?v=_abcdefghi_&t=_x_']) {
-        expect(youtubeEmbedMcpSupport.validateFences(formatYouTubeEmbedMarkdown(url, ''))).toEqual([]);
+    it('rejects ~~ / ` pairs and a delimiter closed after two backslashes', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`${URL_HTTPS}&t=a~~b~~`)).toHaveLength(1);
+      expect(youtubeEmbedMcpSupport.validateFences(`${URL_HTTPS}&t=a\`b\``)).toHaveLength(1);
+      expect(youtubeEmbedMcpSupport.validateFences(`${URL_HTTPS}&t=_x\\\\_`)).toHaveLength(1);
+    });
+
+    it('accepts every export of an emphasis-prone URL / caption (get_post output passes update_post)', () => {
+      const urls = [
+        PRONE,
+        'https://youtu.be/__abcdefgh_',
+        `${URL_HTTPS}&t=_x_`,
+        `${URL_HTTPS}&t=*x*`,
+        'https://www.youtube.com/watch?v=_abcdefghi_&t=_x_',
+        `${URL_HTTPS}&t=a~~b~~`,
+        `${URL_HTTPS}&t=_x\\\\_`,
+        `${URL_HTTPS}&t=\\_x\\_`,
+      ];
+      const captions = ['', '@_napo_ の VJ', 'a *b* c', 'a `b` c', 'a ~~b~~ c', 'a \\_b\\_ c'];
+      for (const url of urls) {
+        for (const caption of captions) expect(youtubeEmbedMcpSupport.validateFences(formatYouTubeEmbedMarkdown(url, caption))).toEqual([]);
       }
+    });
+  });
+
+  // [caption](URL) の caption に対になる記号があると書式に食われて黙って消える(実測:
+  // [@_napo_ の VJ](URL) → caption "@napo の VJ")。エスケープを案内して拒否する。
+  describe('emphasis-prone captions on standalone [caption](URL) lines', () => {
+    it('rejects an unescaped caption with the escape hint and the line quoted', () => {
+      const line = `[@_napo_ の VJ](${URL_HTTPS})`;
+      const errors = youtubeEmbedMcpSupport.validateFences(line);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('キャプション');
+      expect(errors[0]).toContain('\\_ / \\* / \\` / \\~');
+      expect(errors[0]).toContain(`該当行: ${line}`);
+    });
+
+    it('rejects * / ~~ / ` pairs in the caption', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`[a *b* c](${URL_HTTPS})`)).toHaveLength(1);
+      expect(youtubeEmbedMcpSupport.validateFences(`[a ~~b~~ c](${URL_HTTPS})`)).toHaveLength(1);
+      expect(youtubeEmbedMcpSupport.validateFences(`[a \`b\` c](${URL_HTTPS})`)).toHaveLength(1);
+    });
+
+    it('accepts escaped or intraword captions', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`[@\\_napo\\_ の VJ](${URL_HTTPS})`)).toEqual([]);
+      expect(youtubeEmbedMcpSupport.validateFences(`[snake_case](${URL_HTTPS})`)).toEqual([]);
+    });
+
+    it('ignores captioned links to non-YouTube URLs and inline links', () => {
+      expect(youtubeEmbedMcpSupport.validateFences('[@_napo_](https://example.com/a)')).toEqual([]);
+      expect(youtubeEmbedMcpSupport.validateFences(`見て [@_napo_](${URL_HTTPS}) です`)).toEqual([]);
     });
   });
 });
@@ -119,9 +165,10 @@ describe('youtubeEmbedMcpSupport.syntaxHelp', () => {
     expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('/embed/');
   });
 
-  it('explains the emphasis escape hatch for URLs containing _ / *', () => {
-    expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('\\_');
+  it('explains the emphasis escape hatch for URLs and captions', () => {
+    expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('\\_ / \\* / \\` / \\~');
     expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('強調');
+    expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('キャプション側も');
   });
 
   it('notes that inline links stay links', () => {
