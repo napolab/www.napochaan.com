@@ -40,6 +40,22 @@ describe('formatYouTubeEmbedMarkdown', () => {
   it('does not escape the URL inside [caption](url) (the link destination is never split)', () => {
     expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghi_', 'live')).toBe('[live](https://youtu.be/_abcdefghi_)');
   });
+
+  // caption の _ * ` ~ は常に \_ \* \` \~ にエスケープする(リンクテキストは書式に食われて
+  // 記号が黙って消える。importer がエスケープを文字どおりに戻すので往復で 1 文字も変わらない — 実測)。
+  it('always backslash-escapes _ * ` ~ in the caption', () => {
+    expect(formatYouTubeEmbedMarkdown(URL_HTTPS, '@_napo_ の VJ')).toBe(`[@\\_napo\\_ の VJ](${URL_HTTPS})`);
+    expect(formatYouTubeEmbedMarkdown(URL_HTTPS, 'a *b* ~~c~~ `d`')).toBe(`[a \\*b\\* \\~\\~c\\~\\~ \\\`d\\\`](${URL_HTTPS})`);
+    expect(formatYouTubeEmbedMarkdown(URL_HTTPS, 'snake_case')).toBe(`[snake\\_case](${URL_HTTPS})`);
+  });
+
+  // 前後に空白の残った url をそのまま出すと [caption](URL ) が link として import されず、
+  // 埋め込みが黙って失われる(実測)。
+  it('trims the stored url before emitting', () => {
+    expect(formatYouTubeEmbedMarkdown(` ${URL_HTTPS} `, '')).toBe(URL_HTTPS);
+    expect(formatYouTubeEmbedMarkdown(`${URL_HTTPS} `, 'live')).toBe(`[live](${URL_HTTPS})`);
+    expect(formatYouTubeEmbedMarkdown(' https://youtu.be/_abcdefghi_ ', '')).toBe('https://youtu.be/\\_abcdefghi\\_');
+  });
 });
 
 // escape(この module)⇔ unescape(汎用層 @utils/lexical/link-embed)は別 module に

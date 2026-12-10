@@ -68,8 +68,9 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 
 - 受け付ける URL は `https://x.com/<ユーザー名>/status/<ID>`、`https://twitter.com/...`(`www.` / `mobile.` も可)、`https://x.com/i/status/<ID>`。`?s=20` などの query は付いていてもよい。
 - 文中のインラインリンクは埋め込みにならず、通常のリンクのまま残る。
-- 素の URL 行に語境界の `_` や `*` が入っていると(例: ユーザー名 `_foo_`)、Markdown の強調として解釈されて URL が壊れるため、`create_post` / `update_post` がエラーを返す。その場合は `[キャプション](URL)` か `https://x.com/i/status/<ID>` で書く。
-- キャプションなしでこうした URL を持つ埋め込みは、`get_post` が `https://x.com/i/status/<ID>` 形式で返す。そのまま `update_post` すると、保存される URL もこの形式になる(ユーザー名と query は落ちるが、埋め込むポストは同じ)。
+- 素の URL 行に対になる `_` / `*` / `~` / `` ` `` が入っていると(例: ユーザー名 `_foo_`、`?t=_x_`)、Markdown の強調・取り消し線・インラインコードとして解釈されて URL が壊れるため、`create_post` / `update_post` がエラーを返す。その場合は `\_` / `\*` / `\~` / `` \` `` とバックスラッシュでエスケープする(例: `https://x.com/\_foo\_/status/<ID>` — 保存される URL は `_foo_` のまま)か、`[キャプション](URL)` で書く。
+- キャプションも同じで、対になる `_` / `*` / `~` / `` ` ``(例: `@_napo_`)があると書式に食われて記号が消えるため、エスケープしていないとエラーになる。`[@\_napo\_ の VJ](URL)` のようにエスケープする。
+- `get_post` はこうした URL / キャプションをエスケープ済みの形で返す。そのまま `update_post` に渡せば、URL(ユーザー名・query 込み)もキャプションも 1 文字も変わらない。YouTube 埋め込みも同じ規則。
 
 ## works 入稿
 

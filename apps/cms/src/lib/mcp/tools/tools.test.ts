@@ -213,7 +213,7 @@ describe('createPost', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toContain('[キャプション](URL)');
-    expect(result.content[0]?.text).toContain('i/status');
+    expect(result.content[0]?.text).toContain('\\_ / \\* / \\` / \\~');
     expect(payload.create).not.toHaveBeenCalled();
   });
 

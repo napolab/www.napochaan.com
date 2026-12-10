@@ -96,7 +96,13 @@ describe('validateBlockFences (registry aggregation)', () => {
   it('surfaces the emphasis-prone bare X URL rejection reported by the x-embed plugin', () => {
     const errors = validateBlockFences('intro\n\nhttps://x.com/_a_/status/1\n\noutro');
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain('i/status');
+    expect(errors[0]).toContain('X ポスト URL');
+  });
+
+  it('surfaces the emphasis-prone caption rejection reported by the youtube-embed plugin', () => {
+    const errors = validateBlockFences('[@_napo_ の VJ](https://www.youtube.com/watch?v=dQw4w9WgXcQ)');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('YouTube 埋め込みのキャプション');
   });
 });
 

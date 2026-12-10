@@ -57,7 +57,8 @@ const isWhitespaceText = (node: unknown): boolean => {
 
 // export 側 formatter(例: youtube-embed/markdown-format の escapeCaption)が caption の
 // [ ] を CommonMark として \[ \] にエスケープする一方、lexical の Markdown importer は
-// バックスラッシュを解釈せず文字通り残す(link-embed.test.ts の characterization が固定)。
+// \[ \] のバックスラッシュを解釈せず文字通り残す(link-embed.test.ts の characterization が固定。
+// 戻すのは \_ / \* / \` / \~ だけ — @utils/lexical/emphasis)。
 // その復元はどのサービスでも同じなので、provider に渡す前にこの層で行う。
 export const unescapeLinkCaption = (caption: string): string => caption.replace(/\\([[\]])/g, '$1');
 

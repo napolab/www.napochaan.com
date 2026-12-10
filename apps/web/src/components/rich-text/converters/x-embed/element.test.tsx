@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { X_EMBED_TAG, defineXEmbedElement } from './element';
-import { loadXWidgets } from './load-widgets';
+import { XWidgetsLoadError, loadXWidgets } from './load-widgets';
 
-vi.mock('./load-widgets', () => ({ loadXWidgets: vi.fn() }));
+// loadXWidgets だけ差し替え、XWidgetsLoadError は本物を残す(element が instanceof で振り分ける)。
+vi.mock('./load-widgets', async (importOriginal) => ({ ...(await importOriginal<typeof import('./load-widgets')>()), loadXWidgets: vi.fn() }));
 
 // A controllable IntersectionObserver: the real one fires on its own in the test
 // page, so "nothing loads before the post nears the viewport" needs a fake.
@@ -69,6 +70,7 @@ describe('<x-embed>', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.mocked(loadXWidgets).mockReset();
     document.body.replaceChildren();
@@ -101,20 +103,61 @@ describe('<x-embed>', () => {
     expect(widgets.createTweet).toHaveBeenCalledWith('1234567890123456789', target, { dnt: true, conversation: 'none', lang: 'ja', align: 'center', theme: 'light' });
   });
 
-  it('marks the figure error (fallback stays) when the post cannot be shown', async () => {
+  it('marks the figure error (fallback stays) silently when the post cannot be shown (deleted / protected)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(loadXWidgets).mockResolvedValue(widgetsWith(async () => undefined));
     const { figure } = mount();
     lastObserver().trigger();
 
     await expect.poll(() => figure.getAttribute('data-state')).toBe('error');
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
   });
 
-  it('marks the figure error when widgets.js fails to load', async () => {
-    vi.mocked(loadXWidgets).mockRejectedValue(new Error('blocked'));
+  // 拡張機能のブロックやオフラインは閲覧者側の事情なので warn、それ以外は不具合として error。
+  it('warns with the status id and marks the figure error when widgets.js cannot be loaded', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new XWidgetsLoadError('failed to load widgets.js');
+    vi.mocked(loadXWidgets).mockRejectedValue(cause);
+    const { figure } = mount('1234567890123456789');
+    lastObserver().trigger();
+
+    await expect.poll(() => figure.getAttribute('data-state')).toBe('error');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.join(' ')).toContain('1234567890123456789');
+    expect(warn.mock.calls[0]).toContain(cause);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('logs an error with the status id and marks the figure error on any other failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new TypeError('createTweet blew up');
+    vi.mocked(loadXWidgets).mockResolvedValue(
+      widgetsWith(async () => {
+        throw cause;
+      }),
+    );
+    const { figure } = mount('42');
+    lastObserver().trigger();
+
+    await expect.poll(() => figure.getAttribute('data-state')).toBe('error');
+    expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls[0]?.join(' ')).toContain('42');
+    expect(error.mock.calls[0]).toContain(cause);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('logs an error when the loader rejects with a non-load error', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(loadXWidgets).mockRejectedValue(new Error('unexpected'));
     const { figure } = mount();
     lastObserver().trigger();
 
     await expect.poll(() => figure.getAttribute('data-state')).toBe('error');
+    expect(error).toHaveBeenCalledOnce();
   });
 
   it('renders immediately when IntersectionObserver is unavailable', async () => {

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { XWidgetsLoadError, createXWidgetsLoader } from './load-widgets';
+import { READY_TIMEOUT_MS, XWidgetsLoadError, createXWidgetsLoader } from './load-widgets';
 
 // No network: each "widgets.js" is a data: URL script that defines (or fails to define)
 // `window.twttr`, counting its own evaluations in `window.__xLoads`.
@@ -67,5 +67,94 @@ describe('createXWidgetsLoader', () => {
     URL.revokeObjectURL(src);
     await expect(createXWidgetsLoader(src)()).rejects.toBeInstanceOf(XWidgetsLoadError);
     expect(scriptsWith(src)).toBe(0);
+  });
+});
+
+// widgets.js が読み込まれても twttr.ready が永遠に呼ばれないと、共有の in-flight promise が
+// pending のまま残り、以後のすべての埋め込みが詰まる。READY_TIMEOUT_MS で打ち切る。
+describe('createXWidgetsLoader: twttr.ready timeout', () => {
+  const NEVER_READY = 'window.twttr = { ready: function () {} };';
+
+  // 注入した script の load を待つ。loader 自身の load listener が先に登録されているので、
+  // これが解決した時点で loader は twttr.ready の待機(とタイマー)に入っている。
+  const scriptLoaded = (src: string): Promise<void> => {
+    const element = [...document.querySelectorAll('script')].find((candidate) => candidate.getAttribute('src') === src);
+    if (element === undefined) throw new Error('script was not injected');
+    return new Promise((resolve) => element.addEventListener('load', () => resolve(), { once: true }));
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(window, 'twttr');
+    Reflect.deleteProperty(window, '__xLoads');
+    for (const element of document.querySelectorAll('script[src^="data:"]')) element.remove();
+  });
+
+  it('defaults to 10 seconds', () => {
+    expect(READY_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it('rejects with XWidgetsLoadError after the timeout, removes its script, and retries on the next call', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const src = script(NEVER_READY);
+    const load = createXWidgetsLoader(src);
+
+    const first = load();
+    const firstRejected = expect(first).rejects.toBeInstanceOf(XWidgetsLoadError);
+    await scriptLoaded(src);
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(READY_TIMEOUT_MS - 1);
+    expect(
+      await Promise.race([
+        first.then(
+          () => 'settled',
+          () => 'settled',
+        ),
+        Promise.resolve('pending'),
+      ]),
+    ).toBe('pending');
+
+    await vi.advanceTimersByTimeAsync(1);
+    await firstRejected;
+    expect(scriptsWith(src)).toBe(0);
+
+    const second = load();
+    const secondRejected = expect(second).rejects.toBeInstanceOf(XWidgetsLoadError);
+    await scriptLoaded(src);
+    await vi.advanceTimersByTimeAsync(READY_TIMEOUT_MS);
+    await secondRejected;
+    expect(loads()).toBe(2);
+  });
+
+  it('honours an injected timeout and clears the timer once twttr.ready fires', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const src = script('window.twttr = { ready: function (callback) { window.__xReady = callback; } };');
+    const load = createXWidgetsLoader(src, { readyTimeoutMs: 50 });
+
+    const pending = load();
+    await scriptLoaded(src);
+    expect(vi.getTimerCount()).toBe(1);
+    const twttr: unknown = Reflect.get(window, 'twttr');
+    if (typeof twttr !== 'object' || twttr === null) throw new Error('twttr was not defined');
+    Reflect.set(twttr, 'widgets', { createTweet: () => Promise.resolve(undefined) });
+    const ready = Reflect.get(window, '__xReady');
+    if (typeof ready !== 'function') throw new Error('twttr.ready was not called');
+    ready();
+
+    const widgets = await pending;
+    expect(typeof widgets.createTweet).toBe('function');
+    expect(vi.getTimerCount()).toBe(0);
+    Reflect.deleteProperty(window, '__xReady');
+  });
+
+  it('rejects after an injected short timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const src = script(NEVER_READY);
+    const pending = createXWidgetsLoader(src, { readyTimeoutMs: 50 })();
+    const rejected = expect(pending).rejects.toThrow('did not fire within 50ms');
+    await scriptLoaded(src);
+    await vi.advanceTimersByTimeAsync(50);
+    await rejected;
   });
 });

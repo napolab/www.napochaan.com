@@ -29,4 +29,13 @@ describe('formatYouTubeEmbedMarkdown', () => {
   it('does not escape the URL inside [caption](url)', () => {
     expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghi_', 'live')).toBe('[live](https://youtu.be/_abcdefghi_)');
   });
+
+  it('always backslash-escapes _ * ` ~ in the caption', () => {
+    expect(formatYouTubeEmbedMarkdown(URL_HTTPS, '@_napo_ の VJ')).toBe(`[@\\_napo\\_ の VJ](${URL_HTTPS})`);
+  });
+
+  it('trims the stored url before emitting', () => {
+    expect(formatYouTubeEmbedMarkdown(`${URL_HTTPS} `, 'live')).toBe(`[live](${URL_HTTPS})`);
+    expect(formatYouTubeEmbedMarkdown(` ${URL_HTTPS} `, '')).toBe(URL_HTTPS);
+  });
 });

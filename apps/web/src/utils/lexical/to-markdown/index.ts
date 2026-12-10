@@ -222,8 +222,9 @@ const renderYouTubeEmbed = (fields: Record<string, unknown>): string | undefined
 
 // The `x-embed` block (apps/cms/src/blocks/x-embed) stores an X post URL and an
 // optional caption — emit the same standalone link line the MCP write path accepts.
-// formatXEmbedMarkdown rewrites a bare URL that Markdown would split into emphasis
-// (`https://x.com/_a_/status/1`) to the canonical `https://x.com/i/status/<id>`.
+// formatXEmbedMarkdown backslash-escapes `_ * \` ~` in a bare URL that Markdown would
+// split into emphasis (`https://x.com/_a_/status/1` → `https://x.com/\_a\_/status/1`)
+// and always in the caption, so the line reads back verbatim.
 const renderXEmbed = (fields: Record<string, unknown>): string | undefined => {
   const url = stringOf(fields, 'url');
   if (url === undefined || url === '') return undefined;

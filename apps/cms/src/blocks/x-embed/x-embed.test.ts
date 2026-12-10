@@ -65,8 +65,8 @@ describe('XEmbed markdown export (jsx converter)', () => {
     expect(XEmbed.jsx.export({ fields: { url: URL_HTTPS, caption: 'a [b] c' }, lexicalToMarkdown })).toBe(`[a \\[b\\] c](${URL_HTTPS})`);
   });
 
-  it('exports a caption-less emphasis-prone URL in the canonical /i/status/<ID> form', () => {
-    expect(XEmbed.jsx.export({ fields: { url: 'https://x.com/_a_/status/1' }, lexicalToMarkdown })).toBe('https://x.com/i/status/1');
+  it('exports a caption-less emphasis-prone URL backslash-escaped (lossless)', () => {
+    expect(XEmbed.jsx.export({ fields: { url: 'https://x.com/_a_/status/1' }, lexicalToMarkdown })).toBe('https://x.com/\\_a\\_/status/1');
   });
 });
 

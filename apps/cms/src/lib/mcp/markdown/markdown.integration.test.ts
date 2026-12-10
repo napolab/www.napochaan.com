@@ -1,6 +1,8 @@
 import { editorConfigFactory } from '@payloadcms/richtext-lexical';
 import { describe, expect, it } from 'vitest';
 
+import { unescapeEmphasis } from '@utils/lexical/emphasis';
+
 import { blogEditorFeatures } from '../../payload/editor-features';
 
 import { createMarkdownCodec, validateBlockFences } from '.';
@@ -84,7 +86,7 @@ describe('markdown codec round-trip for youtube-embed (real editorConfig)', () =
 const X_URL = 'https://x.com/naporitan/status/1234567890123456789';
 
 // x-embed も youtube-embed と同じ公開リンク行で往復する。emphasis-prone な URL は
-// export 側で正準形 https://x.com/i/status/<ID> に正規化される(read-path 正規化)。
+// export 側で _ / * / ` / ~ をバックスラッシュエスケープし、書かれた URL のまま往復する。
 describe('markdown codec round-trip for x-embed (real editorConfig)', () => {
   const roundTrip = async (fields: Record<string, unknown>) => {
     const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
@@ -136,16 +138,16 @@ describe('markdown codec round-trip for x-embed (real editorConfig)', () => {
     expect(rest).toEqual({ blockType: 'x-embed', url });
   });
 
-  it('exports a caption-less emphasis-prone URL as https://x.com/i/status/<ID> and re-imports it as an x-embed block', async () => {
-    const { markdown, rest } = await roundTrip({ url: 'https://x.com/_a_/status/1' });
-    expect(markdown.trim()).toBe('https://x.com/i/status/1');
-    expect(rest).toEqual({ blockType: 'x-embed', url: 'https://x.com/i/status/1' });
-  });
-
-  it('exports an emphasis-prone query (?t=_x_) caption-less URL canonically (the query is dropped)', async () => {
-    const { markdown, rest } = await roundTrip({ url: 'https://x.com/naporitan/status/1?t=_x_' });
-    expect(markdown.trim()).toBe('https://x.com/i/status/1');
-    expect(rest).toEqual({ blockType: 'x-embed', url: 'https://x.com/i/status/1' });
+  it.each([
+    ['https://x.com/_a_/status/1', 'https://x.com/\\_a\\_/status/1'],
+    ['https://x.com/naporitan/status/1?t=_x_', 'https://x.com/naporitan/status/1?t=\\_x\\_'],
+    ['https://x.com/naporitan/status/1?t=a~~b~~', 'https://x.com/naporitan/status/1?t=a\\~\\~b\\~\\~'],
+    ['https://x.com/naporitan/status/1?t=a`b`', 'https://x.com/naporitan/status/1?t=a\\`b\\`'],
+  ])('exports a caption-less emphasis-prone %j escaped and re-imports the exact URL (screen name and query kept)', async (url, escaped) => {
+    const { markdown, rest } = await roundTrip({ url });
+    expect(markdown.trim()).toBe(escaped);
+    expect(rest).toEqual({ blockType: 'x-embed', url });
+    expect(validateBlockFences(markdown)).toEqual([]);
   });
 
   it('keeps an inline X link inside a sentence as a normal link paragraph', async () => {
@@ -218,12 +220,185 @@ describe('youtube-embed URLs containing emphasis delimiters (real editorConfig)'
     `${URL_HTTPS}&t=a*b*c`,
     `${URL_HTTPS}&si=_ab_cd`,
     `${URL_HTTPS}&si=ab-_cd`,
+    `${URL_HTTPS}&t=_x\\\\_`,
+    `${URL_HTTPS}&t=a~~b~~`,
+    `${URL_HTTPS}&t=a~b~c`,
+    `${URL_HTTPS}&t=a\`b\``,
   ])('a bare %j line is either rejected on write or embedded verbatim', async (url) => {
     const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
     const rejected = validateBlockFences(url).length > 0;
     const fields = blockFieldsOf(codec.toLexical(url));
     const embeddedVerbatim = fields?.blockType === 'youtube-embed' && fields.url === url;
     expect(rejected || embeddedVerbatim).toBe(true);
+  });
+});
+
+// x-embed の素の単独行 URL の soundness matrix(youtube-embed と同じ判定を共有する)。
+describe('x-embed URLs containing emphasis delimiters (real editorConfig)', () => {
+  it.each([
+    'https://x.com/_a_/status/1',
+    'https://x.com/_a/status/1',
+    'https://x.com/a_/status/1',
+    'https://x.com/_a/status/1?t=b_',
+    'https://x.com/a_b/status/1?t=c_d',
+    'https://x.com/_na_po_/status/1',
+    'https://x.com/__ab__/status/1',
+    'https://x.com/a/status/1?t=_x_',
+    'https://x.com/a/status/1?t=*x*',
+    'https://x.com/a/status/1?t=_x\\\\_',
+    'https://x.com/a/status/1?t=*x\\\\*',
+    'https://x.com/a/status/1?t=a~b',
+    'https://x.com/a/status/1?t=a~b~c',
+    'https://x.com/a/status/1?t=a~~b~~',
+    'https://x.com/a/status/1?t=~x~',
+    'https://x.com/a/status/1?t=a`b`',
+    'https://x.com/a/status/1?t=^x^',
+    'https://x.com/a/status/1?t===x==',
+  ])('a bare %j line is either rejected on write or embedded verbatim', async (url) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const rejected = validateBlockFences(url).length > 0;
+    const fields = blockFieldsOf(codec.toLexical(url));
+    const embeddedVerbatim = fields?.blockType === 'x-embed' && fields.url === url;
+    expect(rejected || embeddedVerbatim).toBe(true);
+  });
+});
+
+// [caption](URL) の caption の soundness matrix: 「write 側で拒否される」か「書き手の意図どおりの
+// caption(importer がエスケープを戻した形 = unescapeEmphasis)で block になる」かのどちらか。
+// 実測: [@_napo_ の VJ](URL) は caption "@napo の VJ"、[a ~~b~~ c](URL) は "a b c" に黙って化ける。
+describe('embed captions containing emphasis delimiters (real editorConfig)', () => {
+  const X_POST = 'https://x.com/naporitan/status/1';
+  const CAPTIONS = [
+    '@_napo_ の VJ',
+    '@\\_napo\\_ の VJ',
+    'a *b* c',
+    'a \\*b\\* c',
+    'a `b` c',
+    'a \\`b\\` c',
+    'a ~~b~~ c',
+    'a \\~\\~b\\~\\~ c',
+    'a ~ b',
+    'a ~x~ c',
+    'a ^x^ c',
+    'a ==x== c',
+    'snake_case',
+    'snake\\_case',
+    '__init__',
+    'a_b_c',
+    'a _b',
+    'a*b',
+  ];
+
+  // 実測で分割されることの固定(soundness matrix は「拒否 or そのまま」なので、分割が起きなくても通ってしまう)。
+  it.each([`${X_POST}?t=a~~b~~`, `${X_POST}?t=a\`b\``, `${X_POST}?t=_x\\\\_`, `${URL_HTTPS}&t=_x\\\\_`])(
+    'an unescaped bare %j line is split by the importer (no embed) and rejected on write',
+    async (url) => {
+      const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+      expect(blockFieldsOf(codec.toLexical(url))).toBeUndefined();
+      expect(validateBlockFences(url)).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    [X_POST, '@_napo_ の VJ', '@napo の VJ'],
+    [X_POST, 'a ~~b~~ c', 'a b c'],
+    [X_POST, 'a `b` c', 'a b c'],
+    [URL_HTTPS, '@_napo_ の VJ', '@napo の VJ'],
+  ])('an unescaped caption on [%j] loses its markers (%j → %j) and is rejected on write', async (url, caption, eaten) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const line = `[${caption}](${url})`;
+    expect(blockFieldsOf(codec.toLexical(line))?.caption).toBe(eaten);
+    expect(validateBlockFences(line)).toHaveLength(1);
+  });
+
+  // [caption](URL "title") も埋め込みになる(実測)ので、title 付きの行も caption を検証する。
+  it.each([URL_HTTPS, X_POST])('a titled [caption](%j "t") line is checked too', async (url) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const line = `[@_napo_ の VJ](${url} "t")`;
+    expect(blockFieldsOf(codec.toLexical(line))).toEqual(expect.objectContaining({ url, caption: '@napo の VJ' }));
+    expect(validateBlockFences(line)).toHaveLength(1);
+    expect(validateBlockFences(`[@\\_napo\\_ の VJ](${url} "t")`)).toEqual([]);
+  });
+
+  it.each([URL_HTTPS, X_POST].flatMap((url) => CAPTIONS.map((caption) => [url, caption] as const)))(
+    '[%j] with caption %j is either rejected on write or embedded with the intended caption',
+    async (url, caption) => {
+      const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+      const line = `[${caption}](${url})`;
+      const rejected = validateBlockFences(line).length > 0;
+      const fields = blockFieldsOf(codec.toLexical(line));
+      const embeddedAsIntended = fields?.url === url && fields.caption === unescapeEmphasis(caption);
+      expect(rejected || embeddedAsIntended).toBe(true);
+    },
+  );
+
+  // 往復は caption が prone か否かに依らず「常にエスケープ」で可逆(実測)。
+  it.each([
+    ['x-embed', X_POST, '@_napo_ の VJ'],
+    ['x-embed', X_POST, 'a *b* c'],
+    ['x-embed', X_POST, 'a `b` c'],
+    ['x-embed', X_POST, 'a ~~b~~ c'],
+    ['youtube-embed', URL_HTTPS, '@_napo_ の VJ'],
+    ['youtube-embed', URL_HTTPS, 'a ~~b~~ c'],
+  ])('%s round-trips caption %j through get_post → update_post', async (blockType, url, caption) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const markdown = codec.toMarkdown(bodyWithBlock({ blockType, id: 'seed-id', url, caption }));
+    expect(validateBlockFences(markdown)).toEqual([]);
+    const { id: _id, ...rest } = blockFieldsOf(codec.toLexical(markdown)) ?? {};
+    expect(rest).toEqual({ blockType, url, caption });
+  });
+});
+
+// get_post の出力は必ず update_post の検証を通り、同じ block(url は trim 後)に戻る。
+// 区切りの直前に文字どおりの \ を持つ URL / caption(\_ / \\_)も、エスケープして書き出すので
+// importer の \x 復元でバックスラッシュが落ちない。
+describe('every embed export passes validation and round-trips (real editorConfig)', () => {
+  const URLS = {
+    'youtube-embed': [
+      URL_HTTPS,
+      'https://youtu.be/_abcdefghi_',
+      `${URL_HTTPS}&t=_x_`,
+      `${URL_HTTPS}&t=*x*`,
+      `${URL_HTTPS}&t=a~~b~~`,
+      `${URL_HTTPS}&t=a\`b\``,
+      `${URL_HTTPS}&t=_x\\\\_`,
+      `${URL_HTTPS}&t=\\_x\\_`,
+      `${URL_HTTPS}&t=\\\\_x\\\\_`,
+      `${URL_HTTPS} `,
+      ` https://youtu.be/_abcdefghi_ `,
+    ],
+    'x-embed': [
+      X_URL,
+      'https://x.com/_a_/status/1',
+      'https://x.com/_a/status/1?t=b_',
+      'https://x.com/a/status/1?t=a~~b~~',
+      'https://x.com/a/status/1?t=a`b`',
+      'https://x.com/a/status/1?t=_x\\\\_',
+      'https://x.com/a/status/1?t=\\_x\\_',
+      'https://x.com/a/status/1?t=\\\\_x\\\\_',
+      `${X_URL} `,
+      ` https://x.com/_a_/status/1 `,
+    ],
+  } as const;
+  const CAPTIONS = ['', 'VJ', '@_napo_ の VJ', 'a *b* ~~c~~ `d`', 'a \\_b\\_ c', 'a \\\\_b\\\\_ c', 'a ] b'];
+
+  const cases = Object.entries(URLS).flatMap(([blockType, urls]) => urls.flatMap((url) => CAPTIONS.map((caption) => [blockType, url, caption] as const)));
+
+  it.each(cases)('%s %j with caption %j', async (blockType, url, caption) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const fields = caption === '' ? { blockType, id: 'seed-id', url } : { blockType, id: 'seed-id', url, caption };
+    const markdown = codec.toMarkdown(bodyWithBlock(fields));
+    expect(validateBlockFences(markdown)).toEqual([]);
+    const { id: _id, ...rest } = blockFieldsOf(codec.toLexical(markdown)) ?? {};
+    expect(rest).toEqual(caption === '' ? { blockType, url: url.trim() } : { blockType, url: url.trim(), caption });
+  });
+
+  // 保存値の url に前後の空白が残っていると [caption](URL ) が link として import されず、
+  // 埋め込みが黙って失われていた(実測)。export 側で trim する。
+  it('a stored url with a trailing space exports a link line the importer accepts', async () => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const markdown = codec.toMarkdown(bodyWithBlock({ blockType: 'x-embed', id: 'seed-id', url: `${X_URL} `, caption: 'VJ' }));
+    expect(markdown.trim()).toBe(`[VJ](${X_URL})`);
   });
 });
 

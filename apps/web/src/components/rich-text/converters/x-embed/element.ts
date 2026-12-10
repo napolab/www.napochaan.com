@@ -1,4 +1,4 @@
-import { loadXWidgets } from './load-widgets';
+import { XWidgetsLoadError, loadXWidgets } from './load-widgets';
 import { X_EMBED_TARGET_ATTRIBUTE } from './markers';
 
 import type { XTweetOptions } from './load-widgets';
@@ -29,6 +29,17 @@ const TWEET_OPTIONS = { dnt: true, conversation: 'none', lang: 'ja', align: 'cen
 
 const setState = (figure: Element, state: XEmbedState) => {
   figure.setAttribute('data-state', state);
+};
+
+// The fallback hides failures from the visitor, so leave a trace for whoever debugs the
+// page. widgets.js not loading (an extension blocking it, offline, a hung twttr.ready) is
+// the visitor's environment — warn. Anything else is a bug on our side — error.
+const reportFailure = (statusID: string, error: unknown) => {
+  if (error instanceof XWidgetsLoadError) {
+    console.warn(`[x-embed] widgets.js is unavailable; showing the fallback link for status ${statusID}`, error);
+    return;
+  }
+  console.error(`[x-embed] failed to embed status ${statusID}; showing the fallback link`, error);
 };
 
 export class XEmbedElement extends HTMLElement {
@@ -65,7 +76,9 @@ export class XEmbedElement extends HTMLElement {
   }
 
   // The fallback stays in place on every failure path: data-state="error" only records
-  // the outcome (it is what a no-JS visitor sees anyway), so nothing is rethrown.
+  // the outcome (it is what a no-JS visitor sees anyway), so nothing is rethrown. A thrown
+  // failure is logged (reportFailure); a post X cannot show (deleted / protected:
+  // createTweet resolves undefined) is an expected outcome and stays silent.
   async #render(figure: HTMLElement) {
     if (this.#started) return;
     this.#started = true;
@@ -79,7 +92,8 @@ export class XEmbedElement extends HTMLElement {
       const widgets = await loadXWidgets();
       const post = await widgets.createTweet(statusID, target, TWEET_OPTIONS);
       setState(figure, post === undefined ? 'error' : 'ready');
-    } catch {
+    } catch (error) {
+      reportFailure(statusID, error);
       setState(figure, 'error');
     }
   }

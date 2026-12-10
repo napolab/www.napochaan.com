@@ -206,9 +206,14 @@ describe('lexicalToMarkdown: x-embed', () => {
     expect(lexicalToMarkdown(body, opts)).toBe(`[first \\[post\\]](${URL_POST})`);
   });
 
-  it('rewrites an emphasis-prone bare URL to the canonical /i/status/<id> form', () => {
+  it('backslash-escapes an emphasis-prone bare URL (screen name kept)', () => {
     const body = state({ type: 'block', fields: { blockType: 'x-embed', url: 'https://x.com/_a_/status/1' } });
-    expect(lexicalToMarkdown(body, opts)).toBe('https://x.com/i/status/1');
+    expect(lexicalToMarkdown(body, opts)).toBe('https://x.com/\\_a\\_/status/1');
+  });
+
+  it('backslash-escapes emphasis markers in the caption', () => {
+    const body = state({ type: 'block', fields: { blockType: 'x-embed', url: URL_POST, caption: '@_napo_ の VJ' } });
+    expect(lexicalToMarkdown(body, opts)).toBe(`[@\\_napo\\_ の VJ](${URL_POST})`);
   });
 
   it('skips an x-embed block whose url field is missing', () => {

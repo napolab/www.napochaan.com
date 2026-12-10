@@ -1,32 +1,26 @@
+import { escapeEmphasis, needsEmphasisEscape } from '@utils/lexical/emphasis';
+
 // x-embed の公開 Markdown 構文(標準リンク形式)の export 側 formatter。
 // block field → 単独行の URL / [caption](URL)。web では llms.txt / .md の
 // renderXEmbed(src/utils/lexical/to-markdown)が使う。
 //
 // cms 側の同名 module(apps/cms/src/blocks/x-embed/markdown-format)と同じ出力を持つ複製。
-// 1:1 一致は sync テストで両方を import して固定する。
+// 1:1 一致は x-embed-sync.test.ts で両方を import して固定する。
 //
-// caption の [ ] は CommonMark として正しく \[ \] にエスケープして出力する。
-// caption が空のとき、素の URL 行に `*` や単語境界の `_` があると Markdown の importer が
-// 強調(italic)として分割してしまう(例: https://x.com/_a_/status/1)。その場合は
-// screenName を持たない正規形 https://x.com/i/status/<id> に置き換えて出力する。
+// caption の [ ] は CommonMark として正しく \[ \] にエスケープし、_ / * / ` / ~ は「常に」
+// \_ / \* / \` / \~ にエスケープする(リンクテキストも書式に食われて記号が消えるため)。
+const escapeCaption = (caption: string): string => escapeEmphasis(caption.replace(/([[\]])/g, '\\$1'));
 
-import { parseXPostURL } from '../parse-url';
-
-const escapeCaption = (caption: string): string => caption.replace(/([[\]])/g, '\\$1');
-
-// URL を単独行で書くと強調記法として解釈されうるか。
-export const isEmphasisProne = (url: string): boolean => /\*/.test(url) || /(^|[^A-Za-z0-9])_|_([^A-Za-z0-9]|$)/.test(url);
-
-const bareURLLine = (url: string): string => {
-  if (!isEmphasisProne(url)) return url;
-  const post = parseXPostURL(url);
-
-  return post === undefined ? url : `https://x.com/i/status/${post.statusID}`;
-};
+// caption なしで書き出す URL。書式として分割されうる形(例: https://x.com/_a_/status/1)、
+// または区切りの直前に文字どおりの \ がある形(@utils/lexical/emphasis の needsEmphasisEscape)は
+// _ / * / ` / ~ をエスケープする。screen name も query も書かれたまま残す。
+const bareURLOf = (url: string): string => (needsEmphasisEscape(url) ? escapeEmphasis(url) : url);
 
 // block field → 公開 Markdown(単独行)。caption 空なら URL、あれば [caption](URL)。
+// url は前後の空白を落としてから書き出す([caption](URL ) はリンクとして読まれない)。
 export const formatXEmbedMarkdown = (url: string, caption: string): string => {
-  if (caption === '') return bareURLLine(url);
+  const trimmedURL = url.trim();
+  if (caption === '') return bareURLOf(trimmedURL);
 
-  return `[${escapeCaption(caption)}](${url})`;
+  return `[${escapeCaption(caption)}](${trimmedURL})`;
 };

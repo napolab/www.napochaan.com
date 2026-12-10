@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatXEmbedMarkdown as formatCMS, isEmphasisProne as isEmphasisProneCMS } from '../../../../cms/src/blocks/x-embed/markdown-format';
+import { formatXEmbedMarkdown as formatCMS } from '../../../../cms/src/blocks/x-embed/markdown-format';
 import { parseXPostURL as parseCMS } from '../../../../cms/src/blocks/x-embed/parse-url';
-import { formatXEmbedMarkdown as formatWeb, isEmphasisProne as isEmphasisProneWeb } from './markdown-format';
+import { formatXEmbedMarkdown as formatWeb } from './markdown-format';
 import { parseXPostURL as parseWeb } from './parse-url';
 
 // cms validates x-embed URLs on write and owns the Markdown syntax (MCP jsx.export);
@@ -38,17 +38,16 @@ const URL_CASES = [
   ID,
   '',
   'not a url',
+  `https://x.com/naporitan/status/${ID}?t=a~~b~~`,
+  `https://x.com/naporitan/status/${ID}?t=_x\\\\_`,
+  `https://x.com/naporitan/status/${ID}?t=\\_x`,
 ];
 
-const CAPTION_CASES = ['', 'VJ', 'a [b] c', 'live (2026)'];
+const CAPTION_CASES = ['', 'VJ', 'a [b] c', 'live (2026)', '@_napo_ の VJ', 'a *b* ~~c~~ `d`', 'a \\_b\\_ c'];
 
 describe('x-embed web ⇔ cms copies', () => {
   it.each(URL_CASES)('parse-url agrees on %j', (url) => {
     expect(parseWeb(url)).toEqual(parseCMS(url));
-  });
-
-  it.each(URL_CASES)('isEmphasisProne agrees on %j', (url) => {
-    expect(isEmphasisProneWeb(url)).toBe(isEmphasisProneCMS(url));
   });
 
   it.each(URL_CASES.flatMap((url) => CAPTION_CASES.map((caption) => [url, caption] as const)))('markdown-format agrees on %j / caption %j', (url, caption) => {

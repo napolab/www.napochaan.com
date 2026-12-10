@@ -115,8 +115,13 @@ describe('x provider through the link-embed transform: export → import round-t
     expect(await roundTrip(URL_HTTPS, 'a ] b')).toEqual([blockOf(URL_HTTPS, 'a ] b')]);
   });
 
-  it('round-trips a caption-less emphasis-prone URL as the canonical /i/status/<ID> embed', async () => {
-    expect(await roundTrip('https://x.com/_a_/status/1', '')).toEqual([blockOf('https://x.com/i/status/1')]);
+  it('round-trips a caption-less emphasis-prone URL verbatim (exported backslash-escaped)', async () => {
+    expect(await roundTrip('https://x.com/_a_/status/1', '')).toEqual([blockOf('https://x.com/_a_/status/1')]);
+    expect(await roundTrip('https://x.com/naporitan/status/1?t=a~~b~~', '')).toEqual([blockOf('https://x.com/naporitan/status/1?t=a~~b~~')]);
+  });
+
+  it('round-trips a caption with emphasis markers verbatim (exported backslash-escaped)', async () => {
+    expect(await roundTrip(URL_HTTPS, '@_napo_ の VJ')).toEqual([blockOf(URL_HTTPS, '@_napo_ の VJ')]);
   });
 
   it('round-trips a captioned emphasis-prone URL as written (link destinations are not mangled)', async () => {

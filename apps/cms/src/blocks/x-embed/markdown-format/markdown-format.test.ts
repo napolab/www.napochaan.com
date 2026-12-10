@@ -1,39 +1,10 @@
 import { unescapeLinkCaption } from '@utils/lexical/link-embed';
 import { describe, expect, it } from 'vitest';
 
-import { formatXEmbedMarkdown, isEmphasisProne } from '.';
+import { formatXEmbedMarkdown } from '.';
 
 const ID = '1234567890123456789';
 const URL_HTTPS = `https://x.com/naporitan/status/${ID}`;
-
-// 実測(実 convertMarkdownToLexical + blogEditorFeatures)で単独行の URL が
-// italic/bold transformer に 3 text node へ分割される形と、分割されない形。
-describe('isEmphasisProne', () => {
-  it('flags URLs whose bare line lexical splits into emphasis (measured)', () => {
-    expect(isEmphasisProne('https://x.com/_a_/status/1')).toBe(true);
-    expect(isEmphasisProne('https://x.com/__ab__/status/1')).toBe(true);
-    expect(isEmphasisProne('https://x.com/*ab*/status/1')).toBe(true);
-    // query 側の _x_ も italic 化される(実測: "...?t=" + italic "x")。
-    expect(isEmphasisProne('https://x.com/naporitan/status/1?t=_x_')).toBe(true);
-  });
-
-  it('conservatively flags a word-boundary _ even when lexical happens to leave it intact (measured: _na_po_ survives)', () => {
-    expect(isEmphasisProne('https://x.com/_na_po_/status/1')).toBe(true);
-    expect(isEmphasisProne('https://x.com/a_/status/1')).toBe(true);
-    expect(isEmphasisProne('https://x.com/_a/status/1')).toBe(true);
-  });
-
-  it('does not flag an underscore surrounded by alphanumerics on both sides', () => {
-    expect(isEmphasisProne('https://x.com/a_b/status/1')).toBe(false);
-    expect(isEmphasisProne('https://x.com/a_b_c/status/1')).toBe(false);
-    expect(isEmphasisProne(`https://x.com/naporitan/status/${ID}?s=20&t=abc_def`)).toBe(false);
-  });
-
-  it('does not flag URLs without _ or *', () => {
-    expect(isEmphasisProne(URL_HTTPS)).toBe(false);
-    expect(isEmphasisProne(`https://x.com/i/status/${ID}`)).toBe(false);
-  });
-});
 
 describe('formatXEmbedMarkdown', () => {
   it('emits a bare URL line when the caption is empty', () => {
@@ -57,20 +28,35 @@ describe('formatXEmbedMarkdown', () => {
     expect(formatXEmbedMarkdown(URL_HTTPS, 'live (2024)')).toBe(`[live (2024)](${URL_HTTPS})`);
   });
 
-  // read-path 正規化(mcp-write-strict): 単独行のままだと re-import で emphasis に
-  // 分割されて埋め込みが黙って失われるため、caption なしの emphasis-prone URL は
-  // 正準形 https://x.com/i/status/<ID> で書き出す(screen name / query は落ちる)。
-  it('normalizes a caption-less emphasis-prone URL to the canonical /i/status/<ID> form', () => {
-    expect(formatXEmbedMarkdown('https://x.com/_a_/status/1', '')).toBe('https://x.com/i/status/1');
-    expect(formatXEmbedMarkdown('https://twitter.com/naporitan/status/1?t=_x_', '')).toBe('https://x.com/i/status/1');
+  // 素の URL 行は lexical の text format transformer に分割されうる。emphasis-prone な URL は
+  // _ / * / ` / ~ をエスケープして書き出す(importer が文字どおりに戻す — 実測)。
+  // screen name も query も落とさない(書かれた URL のまま往復する)。
+  it('backslash-escapes a caption-less emphasis-prone URL losslessly', () => {
+    expect(formatXEmbedMarkdown('https://x.com/_a_/status/1', '')).toBe('https://x.com/\\_a\\_/status/1');
+    expect(formatXEmbedMarkdown('https://twitter.com/naporitan/status/1?t=_x_', '')).toBe('https://twitter.com/naporitan/status/1?t=\\_x\\_');
+    expect(formatXEmbedMarkdown('https://x.com/a/status/1?t=a~~b~~', '')).toBe('https://x.com/a/status/1?t=a\\~\\~b\\~\\~');
   });
 
-  it('keeps an emphasis-prone URL as written when a caption is present (link destinations are not mangled)', () => {
+  it('leaves a URL with a single (unpairable) _ as written', () => {
+    expect(formatXEmbedMarkdown('https://x.com/_a/status/1', '')).toBe('https://x.com/_a/status/1');
+  });
+
+  it('keeps an emphasis-prone URL as written inside [caption](url) (link destinations are not split)', () => {
     expect(formatXEmbedMarkdown('https://x.com/_a_/status/1', 'cap')).toBe('[cap](https://x.com/_a_/status/1)');
   });
 
-  it('keeps an emphasis-prone URL as written when it is not a parsable X post URL', () => {
-    expect(formatXEmbedMarkdown('https://x.com/*ab*/status/1', '')).toBe('https://x.com/*ab*/status/1');
+  // caption の _ * ` ~ は常にエスケープする(リンクテキストは書式に食われて記号が黙って消える)。
+  it('always backslash-escapes _ * ` ~ in the caption', () => {
+    expect(formatXEmbedMarkdown(URL_HTTPS, '@_napo_ の VJ')).toBe(`[@\\_napo\\_ の VJ](${URL_HTTPS})`);
+    expect(formatXEmbedMarkdown(URL_HTTPS, 'a *b* ~~c~~ `d`')).toBe(`[a \\*b\\* \\~\\~c\\~\\~ \\\`d\\\`](${URL_HTTPS})`);
+  });
+
+  // 前後に空白の残った url をそのまま出すと [caption](URL ) が link として import されず、
+  // 埋め込みが黙って失われる(実測)。
+  it('trims the stored url before emitting', () => {
+    expect(formatXEmbedMarkdown(`${URL_HTTPS} `, 'VJ')).toBe(`[VJ](${URL_HTTPS})`);
+    expect(formatXEmbedMarkdown(` ${URL_HTTPS} `, '')).toBe(URL_HTTPS);
+    expect(formatXEmbedMarkdown(' https://x.com/_a_/status/1 ', '')).toBe('https://x.com/\\_a\\_/status/1');
   });
 });
 

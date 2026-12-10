@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { escapeEmphasis as escapeCMS, isEmphasisProne as isProneCMS } from '../../../../cms/src/blocks/youtube-embed/emphasis';
 import { formatYouTubeEmbedMarkdown as formatCMS } from '../../../../cms/src/blocks/youtube-embed/markdown-format';
 import { parseYouTubeVideoID as parseCMS } from '../../../../cms/src/blocks/youtube-embed/parse-url';
-import { escapeEmphasis as escapeWeb, isEmphasisProne as isProneWeb } from './emphasis';
 import { formatYouTubeEmbedMarkdown as formatWeb } from './markdown-format';
 import { parseYouTubeVideoID as parseWeb } from './parse-url';
 
@@ -31,9 +29,10 @@ const URL_CASES = [
   'not a url',
 ];
 
-const CAPTION_CASES = ['', 'Rick roll', 'a [b] c', 'live (2024)'];
+const CAPTION_CASES = ['', 'Rick roll', 'a [b] c', 'live (2024)', '@_napo_ の VJ', 'a *b* ~~c~~ `d`', 'a \\_b\\_ c'];
 
-// 強調として分割されうる URL(caption なしの export でエスケープされる)とその境界例。
+// 書式として分割されうる URL(caption なしの export でエスケープされる)とその境界例。
+// 判定・エスケープそのものの一致は src/utils/lexical/emphasis/emphasis-sync.test.ts が持つ。
 const EMPHASIS_URL_CASES = [
   `https://www.youtube.com/watch?v=${ID}`,
   'https://youtu.be/_abcdefghi_',
@@ -44,6 +43,10 @@ const EMPHASIS_URL_CASES = [
   `https://www.youtube.com/watch?v=${ID}&t=*x*`,
   `https://www.youtube.com/watch?v=${ID}&t=\\*x\\*`,
   'https://youtu.be/\\_abcdefghi\\_',
+  `https://www.youtube.com/watch?v=${ID}&t=a~~b~~`,
+  `https://www.youtube.com/watch?v=${ID}&t=_x\\\\_`,
+  `https://www.youtube.com/watch?v=${ID}&t=\\_x`,
+  '  https://youtu.be/_abcdefghi_  ',
 ];
 
 describe('youtube-embed web ⇔ cms copies', () => {
@@ -55,11 +58,6 @@ describe('youtube-embed web ⇔ cms copies', () => {
     const url = `https://www.youtube.com/watch?v=${ID}`;
 
     expect(formatWeb(url, caption)).toBe(formatCMS(url, caption));
-  });
-
-  it.each(EMPHASIS_URL_CASES)('emphasis detection and escape agree on %j', (url) => {
-    expect(isProneWeb(url)).toBe(isProneCMS(url));
-    expect(escapeWeb(url)).toBe(escapeCMS(url));
   });
 
   it.each(EMPHASIS_URL_CASES.flatMap((url) => CAPTION_CASES.map((caption) => [url, caption] as const)))('markdown-format agrees on %j with caption %j', (url, caption) => {

@@ -1,4 +1,4 @@
-import { escapeEmphasis, isEmphasisProne } from '../emphasis';
+import { escapeEmphasis, needsEmphasisEscape } from '@utils/lexical/emphasis';
 
 // youtube-embed の公開 Markdown 構文(標準リンク形式)の export 側 formatter。
 // block field → 単独行の URL / [caption](URL)。web では llms.txt / .md の
@@ -8,17 +8,20 @@ import { escapeEmphasis, isEmphasisProne } from '../emphasis';
 // jsx.export と往復(unescapeLinkCaption)を担う正本で、この module はその複製。
 // 出力が 1:1 で一致することは youtube-embed-sync.test.ts が両方を import して固定する。
 //
-// caption の [ ] は CommonMark として正しく \[ \] にエスケープして出力する。
+// caption の [ ] は CommonMark として正しく \[ \] にエスケープし、_ / * / ` / ~ は「常に」
+// \_ / \* / \` / \~ にエスケープする(リンクテキストも書式に食われて記号が消えるため)。
+const escapeCaption = (caption: string): string => escapeEmphasis(caption.replace(/([[\]])/g, '\\$1'));
 
-const escapeCaption = (caption: string): string => caption.replace(/([[\]])/g, '\\$1');
-
-// caption なしで書き出す URL。強調として分割されうる形(../emphasis)は _ / * を
-// \_ / \* にエスケープする。[caption](URL) のリンク先は分割されないのでそのまま。
-const bareURLOf = (url: string): string => (isEmphasisProne(url) ? escapeEmphasis(url) : url);
+// caption なしで書き出す URL。書式として分割されうる形、または区切りの直前に文字どおりの \ が
+// ある形(@utils/lexical/emphasis の needsEmphasisEscape)は _ / * / ` / ~ をエスケープする。
+// [caption](URL) のリンク先は分割されないのでそのまま。
+const bareURLOf = (url: string): string => (needsEmphasisEscape(url) ? escapeEmphasis(url) : url);
 
 // block field → 公開 Markdown(単独行)。caption 空なら素の URL、あれば [caption](URL)。
+// url は前後の空白を落としてから書き出す([caption](URL ) はリンクとして読まれない)。
 export const formatYouTubeEmbedMarkdown = (url: string, caption: string): string => {
-  if (caption === '') return bareURLOf(url);
+  const trimmedURL = url.trim();
+  if (caption === '') return bareURLOf(trimmedURL);
 
-  return `[${escapeCaption(caption)}](${url})`;
+  return `[${escapeCaption(caption)}](${trimmedURL})`;
 };
