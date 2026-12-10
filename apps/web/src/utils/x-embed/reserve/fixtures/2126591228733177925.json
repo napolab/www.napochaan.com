@@ -1,0 +1,41 @@
+{
+  "__typename": "Tweet",
+  "id_str": "2126591228733177925",
+  "lang": "ja",
+  "text": "最近作った obs plugin で奥行きある演出したいなーってやってみたやつだから嬉しい",
+  "display_text_range": [0, 45],
+  "entities": {},
+  "isEdited": false,
+  "quoted_tweet": {
+    "id_str": "2126576652855759031",
+    "lang": "ja",
+    "text": "VJクソかっこいいわ #いくらうど https://t.co/ZkItgiYH5d",
+    "display_text_range": [0, 17],
+    "entities": {
+      "media": [
+        {
+          "indices": [18, 41],
+          "display_url": "pic.x.com/ZkItgiYH5d",
+          "url": "https://t.co/ZkItgiYH5d"
+        }
+      ],
+      "hashtags": [
+        {
+          "indices": [11, 17],
+          "text": "いくらうど"
+        }
+      ]
+    },
+    "mediaDetails": [
+      {
+        "type": "video",
+        "indices": [18, 41],
+        "original_info": {
+          "width": 720,
+          "height": 1280
+        }
+      }
+    ],
+    "isEdited": false
+  }
+}

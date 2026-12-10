@@ -1,0 +1,33 @@
+{
+  "__typename": "Tweet",
+  "id_str": "440322224407314432",
+  "lang": "en",
+  "text": "If only Bradley's arm was longer. Best photo ever. #oscars http://t.co/C9U5NOtGap",
+  "display_text_range": [0, 81],
+  "entities": {
+    "media": [
+      {
+        "indices": [59, 81],
+        "display_url": "pic.x.com/C9U5NOtGap",
+        "url": "http://t.co/C9U5NOtGap"
+      }
+    ],
+    "hashtags": [
+      {
+        "indices": [51, 58],
+        "text": "oscars"
+      }
+    ]
+  },
+  "mediaDetails": [
+    {
+      "type": "photo",
+      "indices": [59, 81],
+      "original_info": {
+        "width": 1920,
+        "height": 1080
+      }
+    }
+  ],
+  "isEdited": false
+}

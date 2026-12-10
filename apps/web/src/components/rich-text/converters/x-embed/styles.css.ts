@@ -3,29 +3,68 @@ import { css } from '@styled/css';
 // 標準の in-body figure と揃えるため 85% の中央寄せ + 上下マージン
 // (converters/youtube-embed・upload・image-row と同じ寸法)。枠線は figure ではなく
 // fallback カードに持たせる: 読み込み後の X の埋め込みは自前の角丸カードを描くので、
-// figure に枠があると二重枠になる。
+// figure に枠があると二重枠になる。figure は inline-size のコンテナ: target の予約高さは
+// figure の幅(100cqi / @container)で決まる。
 //
 // data-state は <x-embed>(./element.ts)が figure に付ける:
 //   - ready: ウィジェットが target に描画済み → fallback を隠し、予約高さを解放する。
-//   - error: widgets.js 失敗 / 削除・非公開ポスト → fallback を残す(予約高さもそのまま、
-//            カードが予約高さいっぱいに伸びるのでレイアウトは動かない)。
+//   - error: widgets.js 失敗 / 削除・非公開ポスト → fallback を残し、予約高さを 16rem に
+//            戻す(ポストごとの予約はウィジェットの高さなので、カードだけには大きすぎる)。
+// JS の無い訪問者には ready が来ないので、(scripting: none) でも 16rem に戻す。
+// どれも詳細度 (0,2,0) 以上で、target の min-height (0,1,0) に必ず勝つ。
 export const root = css({
   display: 'block',
   width: '[85%]',
   marginInline: '[auto]',
   marginBlock: '8',
+  containerType: 'inline-size',
   '&[data-state="ready"] [data-x-embed-fallback]': { display: 'none' },
   '&[data-state="ready"] [data-x-embed-target]': { minHeight: '[0px]' },
+  '&[data-state="error"] [data-x-embed-target]': { minHeight: '[16rem]' },
+  '@media (scripting: none)': { '& [data-x-embed-target]': { minHeight: '[16rem]' } },
 });
 
-// widgets.js がポストを差し込む箱。読み込み前は fallback カードを入れておく。
-// min-height 16rem(256px)= conversation:'none' のテキストのみの短いポストを幅 550px で
-// 描いたときのおおよその高さ(ヘッダ + 本文数行 + 日時 + アクション行)。最も多いケースの
-// 高さを先に確保して、カード → ウィジェットの差し替えで起きる layout shift を小さくする
-// (画像付きポストはこれより伸びる)。grid にして fallback カードを予約高さいっぱいに伸ばす。
+// widgets.js がポストを差し込む箱。読み込み前は fallback カードを入れておく。grid にして
+// fallback カードを予約高さいっぱいに伸ばす。子(カードと widgets.js が足すポスト)は
+// すべて同じマス(1 / 1)に重ねる: 別の行に積むと、ポストはカードの下に描かれてから
+// ready でカードが消えた瞬間に上へ移動し、その移動そのものが layout shift になる
+// (予約が高いほど移動距離も伸びる。colophon で 0.026 → 0.083 に悪化したのを実測)。
+// 重ねておけばポストは最初から箱の上端にあり、後から足される方が上に描かれる。
+//
+// widgets.js が足すポストの外枠(.twitter-tweet)は、差し込まれた直後と整えられた後で
+// 箱が変わる。そのまま置くと、外枠そのものの移動が layout shift として数えられる
+// (colophon の幅 269px で 0.04 を実測):
+//   - 直後は中の iframe が既定幅 300px のままなので、列の幅を minmax(0, 1fr) に固定して
+//     列が押し広げられないようにする(押し広げられるとカードの文字も折り返し直される)。
+//   - 上下 10px の margin は後から付くので、最初から同じ値を置いて外枠を動かさない。
+//     予約高さの実測値はこの 20px を含んでいる。
+//
+// 予約高さ: <x-embed> に data-reserve があれば、SSR で X の syndication データから見積もった
+// そのポストの高さ(./x-embed.astro が --x-embed-fixed-{phone,narrow,mid,wide} と
+// --x-embed-media-ratio を style で渡す):
+//   fixed[bucket] + (min(箱の幅, 550px) − 51px) × media-ratio
+//   bucket: 箱の幅 < 300px → phone / 300〜360px → narrow / 360〜500px → mid / 500px 以上 → wide
+// 式と定数は @utils/x-embed/reserve の xEmbedReserveAt と 1:1。Panda は静的抽出で定数を
+// import できないので、./reserve-css-sync.test.ts がこのソースを読んで一致を固定する。
+// 4 つの @container は互いに排他(どれにも当たらなければ予約は無効値になり 16rem に戻る)。
+// 予約は min-height ではなくカスタムプロパティとして渡すので、ready / error / no-JS の
+// min-height と詳細度で競合しない。
+//
+// 予約が無い(取得失敗・未較正の形)ときは 16rem(256px)= conversation:'none' のテキストの
+// みの短いポストを幅 550px で描いたときのおおよその高さ。
 export const target = css({
   display: 'grid',
-  minHeight: '[16rem]',
+  minHeight: '[var(--x-embed-reserve, 16rem)]',
+  gridTemplateColumns: '[minmax(0, 1fr)]',
+  '& > *': { gridArea: '[1 / 1]' },
+  '& > :not([data-x-embed-fallback])': { marginBlock: '[10px]' },
+  '[data-reserve] &': {
+    '--x-embed-reserve': 'calc(var(--x-embed-fixed) + (min(100cqi, 550px) - 51px) * var(--x-embed-media-ratio))',
+    '@container (width < 300px)': { '--x-embed-fixed': 'var(--x-embed-fixed-phone)' },
+    '@container (300px <= width < 360px)': { '--x-embed-fixed': 'var(--x-embed-fixed-narrow)' },
+    '@container (360px <= width < 500px)': { '--x-embed-fixed': 'var(--x-embed-fixed-mid)' },
+    '@container (width >= 500px)': { '--x-embed-fixed': 'var(--x-embed-fixed-wide)' },
+  },
 });
 
 // 単独でも成立するリンクカード: hairline ではなく youtube の枠と同じ実線の枠、

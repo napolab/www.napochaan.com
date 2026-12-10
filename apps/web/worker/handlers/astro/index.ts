@@ -1,3 +1,4 @@
+import { createRenderFreshness } from '../../../src/lib/render-freshness';
 import { runWithRequestContext } from '../../../src/lib/request-context';
 import { PAGE_CACHE_POLICIES } from '../../../src/utils/cache-control';
 import { createCMSHealth, withTrackedCMS } from '../../lib/cms-health';
@@ -7,11 +8,12 @@ import { resolveCacheControl } from '../../middleware/cache-control';
 import { renderMarkdownPreferred } from './negotiate';
 
 import type { MountedFetch } from '../../app';
+import type { RenderFreshness, RenderFreshnessVariables } from '../../../src/lib/render-freshness';
 import type { CMSHealthVariables } from '../../lib/cms-health';
 import type { Render } from './negotiate';
 import type { Context } from 'hono';
 
-type AstroEnv = { Bindings: Cloudflare.Env; Variables: CMSHealthVariables };
+type AstroEnv = { Bindings: Cloudflare.Env; Variables: CMSHealthVariables & RenderFreshnessVariables };
 
 // `app.request()` without an execution context (tests) throws on access. Hono types it
 // with its own narrower ExecutionContext; on Workers it is the runtime's.
@@ -98,9 +100,9 @@ const withHTMLCharset = (response: Response): Response => {
 // the wrapped env and that request (a negotiated render sees the twin URL). Settling
 // stays inside the scope so streamed reads see it too.
 const createRender =
-  (astroFetch: MountedFetch, env: Cloudflare.Env, ctx: ExecutionContext | undefined): Render =>
+  (astroFetch: MountedFetch, env: Cloudflare.Env, ctx: ExecutionContext | undefined, freshness: RenderFreshness): Render =>
   async (request) =>
-    runWithRequestContext({ env, ctx, request }, async () => settle({ astroFetch, request, env, ctx }, await astroFetch(request, env, ctx)));
+    runWithRequestContext({ env, ctx, request, freshness }, async () => settle({ astroFetch, request, env, ctx }, await astroFetch(request, env, ctx)));
 
 const prefersMarkdown = (request: Request): boolean => isNegotiablePath({ method: request.method, pathname: new URL(request.url).pathname }) && acceptsMarkdown(request.headers.get('Accept'));
 
@@ -120,13 +122,17 @@ const respond = (request: Request, render: Render, env: Cloudflare.Env | undefin
 // binding wrapped. The adapter never hands page code the env passed here (pages would
 // otherwise read the raw global `cloudflare:workers` env), so every render runs inside
 // an AsyncLocalStorage request context holding the wrapped env, and `getCMSClient()`
-// reads that store. One health tracker covers every render of the request.
+// reads that store. One health tracker covers every render of the request, and so does
+// one freshness tracker (@lib/render-freshness: page code asking for a short edge TTL
+// after a transient failure of optional data, e.g. an X embed's syndication lookup).
 export const createAstroHandler = (astroFetch: MountedFetch) => async (c: Context<AstroEnv>) => {
   const health = createCMSHealth();
+  const freshness = createRenderFreshness();
   const env = withTrackedCMS(c.env, health);
-  const render = createRender(astroFetch, env, readExecutionCtx(c));
+  const render = createRender(astroFetch, env, readExecutionCtx(c), freshness);
   const response = await respond(c.req.raw, render, env);
   if (health.isDegraded()) c.set('cmsDegraded', true);
+  if (freshness.isShortLived()) c.set('renderShortLived', true);
 
   return withHTMLCharset(withWritePolicy(c.req.raw, withErrorPolicy(response)));
 };

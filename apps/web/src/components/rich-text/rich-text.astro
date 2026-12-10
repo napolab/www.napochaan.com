@@ -8,7 +8,9 @@
 //   - upload / image-row: static figure markup + the Lightbox island (figure.astro).
 //   - x-embed:   static XEmbed figure (fallback link card) inside the `<x-embed>`
 //                element, which lazily mounts the post with X's widgets.js. Its script
-//                is bundled with x-embed.astro, so only pages with a post load it.
+//                is bundled with x-embed.astro, so only pages with a post load it. The
+//                post's height is reserved from X's syndication data, looked up here
+//                for every embed in parallel (a failed lookup keeps the default 16rem).
 // Every block stays a direct child of the container, so `:first-child` / `:last-child`
 // margins and the blog TOC's `:nth-child(N of :is(h2, h3))` timelines keep working.
 // Links stay plain anchors (ClientRouter intercepts them), as in the React RichText.
@@ -21,6 +23,7 @@ import * as anchoredStyles from './converters/heading/anchored-heading/styles.cs
 import * as headingStyles from './converters/heading/styles.css';
 import { IMAGE_ROW_CELL_SIZES } from './converters/image-row';
 import * as imageRowStyles from './converters/image-row/styles.css';
+import { resolveXEmbedReserve } from './converters/x-embed/resolve-reserve';
 import XEmbed from './converters/x-embed/x-embed.astro';
 import { RichTextNodes } from './index';
 import { segmentRichText } from './segment';
@@ -35,11 +38,13 @@ type Props = {
 
 const { data, class: className } = Astro.props;
 const segments = segmentRichText(data);
+// Index-aligned with `segments`; never awaited one by one (each lookup may take a round trip).
+const xEmbedReserves = await Promise.all(segments.map(async (segment) => (segment.kind === 'x-embed' ? resolveXEmbedReserve(segment.embed.post.statusID) : undefined)));
 ---
 
 <div class={clsx(styles.root, className)} data-link-location="article_body">
   {
-    segments.map((segment) => {
+    segments.map((segment, index) => {
       switch (segment.kind) {
         case 'static':
           return <RichTextNodes data={segment.data} />;
@@ -63,7 +68,7 @@ const segments = segmentRichText(data);
             </div>
           );
         case 'x-embed':
-          return <XEmbed {...segment.embed} />;
+          return <XEmbed {...segment.embed} reserve={xEmbedReserves[index]} />;
       }
     })
   }

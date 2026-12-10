@@ -1,0 +1,9 @@
+{
+  "__typename": "Tweet",
+  "id_str": "20",
+  "lang": "en",
+  "text": "just setting up my twttr",
+  "display_text_range": [0, 24],
+  "entities": {},
+  "isEdited": false
+}

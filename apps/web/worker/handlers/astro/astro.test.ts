@@ -1,15 +1,18 @@
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
+import { resolveXEmbedReserve } from '../../../src/components/rich-text/converters/x-embed/resolve-reserve';
 import { getCMSClient } from '../../../src/lib/cms/client';
+import { markRenderShortLived } from '../../../src/lib/render-freshness';
 import { getRequestContext } from '../../../src/lib/request-context';
 
 import { createAstroHandler } from './index';
 
 import type { MountedFetch } from '../../app';
+import type { RenderFreshnessVariables } from '../../../src/lib/render-freshness';
 import type { CMSHealthVariables } from '../../lib/cms-health';
 
-type Env = { Bindings: Cloudflare.Env; Variables: CMSHealthVariables };
+type Env = { Bindings: Cloudflare.Env; Variables: CMSHealthVariables & RenderFreshnessVariables };
 
 // The mounted Astro handler's page code reads CMS through the request context (getCMSClient).
 const cmsReadingHandler = (cmsResponse: () => Promise<Response>): MountedFetch =>
@@ -27,6 +30,7 @@ const build = (handler: MountedFetch) =>
     .use('*', async (c, next) => {
       await next();
       c.header('X-Degraded', c.get('cmsDegraded') === true ? '1' : '0');
+      c.header('X-Short-Lived', c.get('renderShortLived') === true ? '1' : '0');
     })
     .all('*', createAstroHandler(handler));
 
@@ -92,6 +96,64 @@ describe('createAstroHandler', () => {
     );
     expect(res.headers.get('X-Degraded')).toBe('1');
     expect(await res.text()).toBe('<shell></shell>');
+  });
+
+  it('flags the request when page code marks its render short-lived (even while streaming)', async () => {
+    const handler: MountedFetch = async () => {
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          await Promise.resolve();
+          markRenderShortLived();
+          controller.enqueue(new TextEncoder().encode('<html></html>'));
+          controller.close();
+        },
+      });
+      return new Response(body, { headers: { 'Content-Type': 'text/html' } });
+    };
+    const res = await build(handler).request(
+      '/blog/a',
+      {},
+      cmsEnv(async () => new Response('ok')),
+    );
+    expect(res.headers.get('X-Short-Lived')).toBe('1');
+    expect(res.headers.get('X-Degraded')).toBe('0');
+  });
+
+  // End to end through the X embed lookup a page render does (rich-text.astro).
+  const renderingXEmbed =
+    (syndication: () => Promise<Response>): MountedFetch =>
+    async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const reserve = await resolveXEmbedReserve('20', { syndication: { fetch: vi.fn<typeof fetch>(syndication) } });
+      return new Response(`<html>${reserve === undefined ? 'default' : 'reserved'}</html>`, { headers: { 'Content-Type': 'text/html' } });
+    };
+
+  it.each([
+    ['a syndication timeout', () => Promise.reject(new DOMException('timed out', 'TimeoutError')), '1'],
+    ['a syndication 429', async () => new Response('', { status: 429 }), '1'],
+    ['a syndication 503', async () => new Response('', { status: 503 }), '1'],
+    ['a deleted post (404)', async () => new Response('', { status: 404 }), '0'],
+    ['a tombstone', async () => Response.json({ __typename: 'TweetTombstone' }), '0'],
+  ])('flags a short TTL only for a transient X embed lookup failure: %s', async (_, syndication, flagged) => {
+    const res = await build(renderingXEmbed(syndication)).request(
+      '/blog/a',
+      {},
+      cmsEnv(async () => new Response('ok')),
+    );
+    expect(await res.text()).toBe('<html>default</html>');
+    expect(res.headers.get('X-Short-Lived')).toBe(flagged);
+    vi.restoreAllMocks();
+  });
+
+  it('does not flag a successful X embed lookup', async () => {
+    const post = { __typename: 'Tweet', text: 'just setting up my twttr', display_text_range: [0, 24], entities: {} };
+    const res = await build(renderingXEmbed(async () => Response.json(post))).request(
+      '/blog/a',
+      {},
+      cmsEnv(async () => new Response('ok')),
+    );
+    expect(await res.text()).toBe('<html>reserved</html>');
+    expect(res.headers.get('X-Short-Lived')).toBe('0');
   });
 
   it('passes non-page responses through without reading them', async () => {

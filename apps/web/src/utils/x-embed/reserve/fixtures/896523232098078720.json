@@ -1,0 +1,27 @@
+{
+  "__typename": "Tweet",
+  "id_str": "896523232098078720",
+  "lang": "en",
+  "text": "\"No one is born hating another person because of the color of his skin or his background or his religion...\" https://t.co/InZ58zkoAm",
+  "display_text_range": [0, 108],
+  "entities": {
+    "media": [
+      {
+        "indices": [109, 132],
+        "display_url": "pic.x.com/InZ58zkoAm",
+        "url": "https://t.co/InZ58zkoAm"
+      }
+    ]
+  },
+  "mediaDetails": [
+    {
+      "type": "photo",
+      "indices": [109, 132],
+      "original_info": {
+        "width": 1200,
+        "height": 800
+      }
+    }
+  ],
+  "isEdited": false
+}
