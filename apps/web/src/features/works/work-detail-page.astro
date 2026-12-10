@@ -7,6 +7,7 @@ import ShareBar from '@components/share-bar/share-bar.astro';
 import { absoluteUrl } from '@utils/site-url';
 
 import AdjacentNav from './components/adjacent-nav/adjacent-nav.astro';
+import ContactCta from './components/contact-cta/contact-cta.astro';
 import RelatedWorks from './components/related-works/related-works.astro';
 import WorkDetail from './components/work-detail/work-detail.astro';
 import * as styles from './detail.css';
@@ -35,5 +36,7 @@ const crumbs = [{ href: '/', label: 'home' }, { href: '/works', label: 'works' }
     </>
   )
 }
+<hr class={styles.divider} />
+<ContactCta />
 <ShareBar url={url} title={work.title} />
 <AdjacentNav prev={toWorkLink(adjacent.prev)} next={toWorkLink(adjacent.next)} />

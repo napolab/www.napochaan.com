@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { bindZaraz, createFormStartTracker, publishPageContext } from './index';
+import { bindZaraz, createFormStartTracker, publishInternalLinkClick, publishPageContext } from './index';
 
 import type { ZarazHost } from '../zaraz-client';
 
@@ -58,6 +58,38 @@ describe('createFormStartTracker', () => {
   });
 });
 
+describe('publishInternalLinkClick', () => {
+  const click = (host: ZarazHost, html: string, id = 'a') => {
+    document.body.innerHTML = html;
+    publishInternalLinkClick(host, { target: document.getElementById(id) });
+  };
+
+  it('tracks a same-origin link inside a tagged region', () => {
+    const zaraz = fakeZaraz();
+    click({ zaraz }, '<nav data-link-location="header"><a id="a" href="/works?x=1#top">  works  </a></nav>');
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/works?x=1', link_location: 'header', link_text: 'works' });
+  });
+
+  it('finds the anchor from a nested child and caps the text at 80 chars', () => {
+    const zaraz = fakeZaraz();
+    click({ zaraz }, `<div data-link-location="footer"><a href="/about"><span id="a">${'x'.repeat(100)}</span></a></div>`);
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/about', link_location: 'footer', link_text: 'x'.repeat(80) });
+  });
+
+  it('ignores links without a tagged region, external, target=_blank and non-links', () => {
+    const zaraz = fakeZaraz();
+    click({ zaraz }, '<a id="a" href="/about">a</a>');
+    click({ zaraz }, '<div data-link-location="footer"><a id="a" href="https://example.com/x">a</a></div>');
+    click({ zaraz }, '<div data-link-location="footer"><a id="a" href="/about" target="_blank">a</a></div>');
+    click({ zaraz }, '<div data-link-location="footer"><button id="a">a</button></div>');
+    expect(zaraz.track).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op without zaraz', () => {
+    expect(() => click({}, '<div data-link-location="footer"><a id="a" href="/about">a</a></div>')).not.toThrow();
+  });
+});
+
 describe('bindZaraz', () => {
   // Installed once, like the layout's module script; a second call must stay a no-op.
   beforeAll(() => {
@@ -76,6 +108,16 @@ describe('bindZaraz', () => {
     expect(zaraz.set).toHaveBeenCalledWith('link_location', 'footer', { scope: 'page' });
     document.getElementById('out')?.click();
     expect(zaraz.set).toHaveBeenLastCalledWith('link_location', 'other', { scope: 'page' });
+  });
+
+  it('tracks an internal link click once per click', () => {
+    const zaraz = fakeZaraz();
+    Object.assign(window, { zaraz });
+    document.body.innerHTML = '<footer data-link-location="footer"><a id="in" href="/privacy">privacy</a></footer>';
+    document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    document.getElementById('in')?.click();
+    expect(zaraz.track).toHaveBeenCalledTimes(1);
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/privacy', link_location: 'footer', link_text: 'privacy' });
   });
 
   it('binds once and republishes on every astro:page-load', () => {

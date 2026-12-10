@@ -1,0 +1,18 @@
+---
+// Quiet pointer to the DJ / VJ booking announcement, used by home and /about.
+// `location` becomes the `data-link-location` region (home_booking / about_booking).
+import { Link } from '@components/link';
+
+import { BOOKING_NEWS_PATH } from '../news/components/booking-cta/booking';
+import * as s from './booking-link.css';
+
+type Props = {
+  location: 'home_booking' | 'about_booking';
+};
+
+const { location } = Astro.props;
+---
+
+<p class={s.root} data-link-location={location}>
+  <span aria-hidden="true">// </span><Link href={BOOKING_NEWS_PATH} tone="accent" underline>DJ・VJ の出演依頼はこちら →</Link>
+</p>

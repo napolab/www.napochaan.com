@@ -8,6 +8,8 @@ import RichText from '@components/rich-text/rich-text.astro';
 import ShareBar from '@components/share-bar/share-bar.astro';
 import { absoluteUrl } from '@utils/site-url';
 
+import BookingCta from './components/booking-cta/booking-cta.astro';
+import { isBookingNews } from './components/booking-cta/booking';
 import NewsNav from './components/news-nav/news-nav.astro';
 import * as styles from './detail.css';
 import { formatNewsDate } from './lib/format-news-date';
@@ -26,6 +28,7 @@ const toNavItem = (news: { id: string; slug: string; title: string } | undefined
 ---
 
 <PageHeader title={item.title} breadcrumbs={crumbs} kicker={`// ${formatNewsDate(item.date)} · ${item.category}`} titleTracking="tight" />
+{isBookingNews(item.slug) && <BookingCta />}
 <div class={styles.body}>
   {
     item.body !== undefined && (

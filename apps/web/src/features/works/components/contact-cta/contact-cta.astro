@@ -1,0 +1,11 @@
+---
+// Closing call to action on a work's detail page: a pointer to /contact.
+import LinkButton from '@components/button/link-button.astro';
+
+import * as s from './styles.css';
+---
+
+<section class={s.root} aria-labelledby="work-contact-note" data-link-location="work_footer_contact">
+  <p id="work-contact-note" class={s.note}>制作・出演のご相談はこちらから</p>
+  <LinkButton variant="outline" href="/contact">contact →</LinkButton>
+</section>
