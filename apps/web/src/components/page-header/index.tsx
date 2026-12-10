@@ -41,7 +41,10 @@ export const PageHeader = ({ title, breadcrumbs, kicker, lead, leadReveal, annot
       <Breadcrumbs items={breadcrumbs} />
       {kicker !== undefined ? <p className={styles.kicker}>{kicker}</p> : null}
       {/* Plain h1 (not Heading) so this class owns the type fully — no display
-          font / tracking inherited from the Heading defaults to fight. */}
+          font / tracking inherited from the Heading defaults to fight. A tight title
+          paints the fallback-only stack until the <title-font-swap> element of the
+          .astro twin marks it ready; this React original is not rendered with a tight
+          title outside tests, so it ships no driver of its own. */}
       <h1 className={styles.title} data-tracking={titleTracking}>
         {title}
       </h1>

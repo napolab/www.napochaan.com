@@ -62,7 +62,9 @@ const initialTime = formatClock();
 // swap the router keeps a head `link[rel=stylesheet]` whose href the next page also
 // has, so the already-flipped node stays: no re-download, no duplicate, no re-swap.
 // The router also strips <noscript> from the incoming document, so the no-JS
-// fallback link never goes live after a soft navigation.
+// fallback link never goes live after a soft navigation. `data-font-faces`
+// (FONT_FACES_LINK_ATTRIBUTE, @themes/font-vars) lets the tight title's
+// <title-font-swap> wait for these rules to register before it asks document.fonts.
 ---
 
 <html lang="ja" class={`${fontVariables} wf-loading boot`} transition:animate="none">
@@ -71,7 +73,7 @@ const initialTime = formatClock();
     <meta name="viewport" content={VIEWPORT} />
     <meta name="theme-color" content={THEME_COLOR} />
     <Seo metadata={resolved} />
-    <link rel="stylesheet" href={fontFacesHref} media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href={fontFacesHref} media="print" onload="this.media='all'" data-font-faces />
     <noscript><link rel="stylesheet" href={fontFacesHref} /></noscript>
     <script is:inline set:html={typekitLoaderHtml.__html} />
     <script is:inline set:html={motionBootScriptHtml.__html} />

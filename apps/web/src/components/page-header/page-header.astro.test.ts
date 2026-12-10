@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { renderComponent } from '../../test-utils/astro-container';
-import { renderReactMarkup, scrambleTextCountOf, stripIslands } from '../../test-utils/island-parity';
+import { leafElementCountOf, renderReactMarkup, scrambleTextCountOf, stripIslands } from '../../test-utils/island-parity';
 import Twin from './page-header.astro';
 import { PageHeader } from './index';
 
@@ -29,5 +29,14 @@ describe('page-header.astro', () => {
     expect([...html.matchAll(/component-export="([^"]+)"/g)].map((match) => match[1])).toEqual([]);
     // ScrambleText ships as the <scramble-text> element, not an island.
     expect(scrambleTextCountOf(html)).toBe(2);
+  });
+
+  // The tight title starts unmarked (fallback-only stack); <title-font-swap> marks it.
+  it('wraps only a tight title in <title-font-swap>, unmarked at SSR', async () => {
+    const [wide, tight] = cases;
+    const tightHTML = await renderComponent(Twin, { props: tight });
+    expect(leafElementCountOf(tightHTML, 'title-font-swap')).toBe(1);
+    expect(tightHTML).toMatch(/<title-font-swap class="[^"]+"><h1 class="[^"]+" data-tracking="tight">news<\/h1><\/title-font-swap>/);
+    expect(leafElementCountOf(await renderComponent(Twin, { props: wide }), 'title-font-swap')).toBe(0);
   });
 });

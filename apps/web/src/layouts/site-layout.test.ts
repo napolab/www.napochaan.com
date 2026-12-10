@@ -7,6 +7,7 @@ import { loadRenderers } from 'astro:container';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { fontFacesHref } from '@themes/font-faces';
+import { FONT_FACES_LINK_ATTRIBUTE } from '@themes/font-vars';
 import { typekitLoaderHtml } from '@themes/typekit';
 import { motionBootScriptHtml } from '@utils/motion-cookie';
 import { imageBlurScriptHtml } from '@components/image/blur-script';
@@ -74,7 +75,7 @@ describe('site-layout.astro', () => {
     const links = state.html.match(/<link [^>]*rel="stylesheet"[^>]*>/g) ?? [];
     const fontLinks = links.filter((link) => link.includes(`href="${fontFacesHref}"`));
     expect(fontLinks).toHaveLength(2);
-    expect(state.html).toContain(`<link rel="stylesheet" href="${fontFacesHref}" media="print" onload="this.media='all'">`);
+    expect(state.html).toContain(`<link rel="stylesheet" href="${fontFacesHref}" media="print" onload="this.media='all'" ${FONT_FACES_LINK_ATTRIBUTE}>`);
     expect(state.html).toContain(`<noscript><link rel="stylesheet" href="${fontFacesHref}"></noscript>`);
   });
 

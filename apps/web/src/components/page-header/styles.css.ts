@@ -31,6 +31,14 @@ export const kicker = css({
 // renders long mixed-script titles poorly): medium weight, no caps, natural
 // tracking so Japanese glyphs breathe. The mono uppercase kicker/breadcrumb
 // chrome stays put, letting the humanist title read as "content" against the frame.
+//
+// tight のタイトルは Zen Kaku のサブセット(unicode-range ごとの別ファイル)が届くたびに
+// 1 枚ずつ差し替わる。混ざった途中の状態では行幅がフォールバックとも完成形とも違い、
+// 実測の blog タイトルでは途中だけ 1 行に収まって記事全体が 1 行ぶん上下した(CLS ≈ 0.057)。
+// そこで既定はフォールバックだけのスタック(titleJPFallback)で描き、<title-font-swap>
+// (./title-font-swap)が必要な面を全部読み込んでから data-font="ready" を付けて、
+// titleJP に 1 回で切り替える。JS の無い訪問者には ready が来ないので、
+// (scripting: none) では従来どおり最初から titleJP(届いた順に差し替わる)。
 export const title = css({
   fontFamily: 'display',
   fontWeight: 'normal',
@@ -39,8 +47,14 @@ export const title = css({
   textTransform: 'uppercase',
   letterSpacing: 'tighter',
   fontSize: { base: 'h2', desktop: 'h1' },
-  '&[data-tracking="tight"]': { fontFamily: 'titleJP', fontWeight: 'medium', textTransform: 'none', letterSpacing: 'tight' },
+  '&[data-tracking="tight"]': { fontFamily: 'titleJPFallback', fontWeight: 'medium', textTransform: 'none', letterSpacing: 'tight' },
+  '&[data-tracking="tight"][data-font="ready"]': { fontFamily: 'titleJP' },
+  '@media (scripting: none)': { '&[data-tracking="tight"]': { fontFamily: 'titleJP' } },
 });
+
+// <title-font-swap> wraps the tight title without adding a box (the h1 stays a flex
+// item of the header).
+export const titleFontSwap = css({ display: 'contents' });
 
 // Markdown-style blockquote lead: accent bar on the left, indented, medium weight.
 export const lead = css({

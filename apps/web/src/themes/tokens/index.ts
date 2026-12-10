@@ -2,6 +2,10 @@ import { defineSemanticTokens, defineTokens } from '@pandacss/dev';
 
 import { TITLE_JP_VAR } from '../font-vars';
 
+// The tight title's stack before Zen Kaku Gothic New swaps in (titleJPFallback), and
+// the full stack titleJP builds on it.
+const TITLE_JP_FALLBACK_STACK = '"Zen Kaku Gothic New Fallback", sans-serif';
+
 // ---------------------------------------------------------------------------
 // Primitive Tokens
 // ---------------------------------------------------------------------------
@@ -167,7 +171,11 @@ export const tokens = defineTokens({
     // "Zen Kaku Gothic New Fallback" is the local Japanese gothic with Zen Kaku's
     // ascent / descent (see global.css @font-face), so the title's text does not move
     // inside its line box when the web font swaps in.
-    titleJP: { value: `var(${TITLE_JP_VAR}), "Zen Kaku Gothic New Fallback", sans-serif` },
+    titleJP: { value: `var(${TITLE_JP_VAR}), ${TITLE_JP_FALLBACK_STACK}` },
+    // The same stack without the web font: the tight PageHeader title paints in it until
+    // <title-font-swap> has loaded every Zen Kaku subset the title needs, then switches
+    // to titleJP in one step (components/page-header/title-font-swap).
+    titleJPFallback: { value: TITLE_JP_FALLBACK_STACK },
   },
 
   zIndex: {
