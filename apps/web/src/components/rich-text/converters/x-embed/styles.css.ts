@@ -33,11 +33,16 @@ export const root = css({
 //
 // widgets.js が足すポストの外枠(.twitter-tweet)は、差し込まれた直後と整えられた後で
 // 箱が変わる。そのまま置くと、外枠そのものの移動が layout shift として数えられる
-// (colophon の幅 269px で 0.04 を実測):
+// (colophon の幅 269px で 0.04、記事の幅 711px で 0.02 を実測):
 //   - 直後は中の iframe が既定幅 300px のままなので、列の幅を minmax(0, 1fr) に固定して
 //     列が押し広げられないようにする(押し広げられるとカードの文字も折り返し直される)。
 //   - 上下 10px の margin は後から付くので、最初から同じ値を置いて外枠を動かさない。
 //     予約高さの実測値はこの 20px を含んでいる。
+//   - 横方向: 直後の外枠は grid に引き伸ばされて箱の幅いっぱいに置かれ、数 ms 後に
+//     幅 100%・最大 550px・左右 auto で中央寄せされる。広い箱ではこの横移動だけで
+//     layout shift になる(中の iframe がまだ 0×0 で隠れていても数えられる)。同じ値を
+//     最初から置いて、外枠を最終位置に出す。550px は @utils/x-embed/reserve の
+//     X_EMBED_MAX_WIDTH_PX と同じ値(./reserve-css-sync.test.ts が固定する)。
 //
 // 予約高さ: <x-embed> に data-reserve があれば、SSR で X の syndication データから見積もった
 // そのポストの高さ(./x-embed.astro が --x-embed-fixed-{phone,narrow,mid,wide} と
@@ -57,7 +62,7 @@ export const target = css({
   minHeight: '[var(--x-embed-reserve, 16rem)]',
   gridTemplateColumns: '[minmax(0, 1fr)]',
   '& > *': { gridArea: '[1 / 1]' },
-  '& > :not([data-x-embed-fallback])': { marginBlock: '[10px]' },
+  '& > :not([data-x-embed-fallback])': { width: '[100%]', maxWidth: '[550px]', marginInline: '[auto]', marginBlock: '[10px]' },
   '[data-reserve] &': {
     '--x-embed-reserve': 'calc(var(--x-embed-fixed) + (min(100cqi, 550px) - 51px) * var(--x-embed-media-ratio))',
     '@container (width < 300px)': { '--x-embed-fixed': 'var(--x-embed-fixed-phone)' },

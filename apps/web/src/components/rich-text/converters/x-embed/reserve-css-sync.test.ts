@@ -19,6 +19,12 @@ describe('x-embed reserve: styles.css.ts ↔ @utils/x-embed/reserve', () => {
     expect(source).toContain(`'calc(var(--x-embed-fixed) + (min(100cqi, ${X_EMBED_MAX_WIDTH_PX}px) - ${X_EMBED_MEDIA_INSET_PX}px) * var(${X_EMBED_RESERVE_PROPERTIES.mediaRatio}))'`);
   });
 
+  // widgets.js caps the post at this width and centers it; the CSS pre-sets it so the
+  // post's outer box does not jump sideways from full width to centered.
+  it('pre-sets the widget max-width at the width the formula caps at', () => {
+    expect(source).toContain(`maxWidth: '[${X_EMBED_MAX_WIDTH_PX}px]'`);
+  });
+
   it('switches buckets at the same box widths as xEmbedBucketOf', () => {
     expect(source).toContain(`'@container (width < ${X_EMBED_NARROW_MIN_WIDTH_PX}px)': { '--x-embed-fixed': 'var(${X_EMBED_RESERVE_PROPERTIES.phone})' }`);
     expect(source).toContain(`'@container (${X_EMBED_NARROW_MIN_WIDTH_PX}px <= width < ${X_EMBED_MID_MIN_WIDTH_PX}px)': { '--x-embed-fixed': 'var(${X_EMBED_RESERVE_PROPERTIES.narrow})' }`);
