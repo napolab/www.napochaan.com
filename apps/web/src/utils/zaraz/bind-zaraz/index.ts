@@ -1,5 +1,5 @@
 import { resolveContentContext, NOT_FOUND_CONTEXT } from '../resolve-content-context';
-import { resolveLinkLocation } from '../resolve-link-location';
+import { OTHER_LINK_LOCATION, resolveLinkLocation } from '../resolve-link-location';
 import { zarazSet, zarazTrack } from '../zaraz-client';
 
 import type { ZarazHost } from '../zaraz-client';
@@ -25,6 +25,35 @@ export const publishLinkLocation = (host: ZarazHost, event: Pick<Event, 'target'
   zarazSet(host, 'link_location', resolveLinkLocation(event.target));
 };
 
+const LINK_TEXT_MAX_LENGTH = 80;
+
+const findAnchor = (target: EventTarget | null): HTMLAnchorElement | null => {
+  if (!(target instanceof Element)) return null;
+  return target.closest<HTMLAnchorElement>('a[href]');
+};
+
+// Same-origin, same-tab navigation links only: external links are covered by Zaraz's
+// own outbound click trigger, and `target=_blank` is not an in-site navigation.
+const isInternalNavigation = (anchor: HTMLAnchorElement, origin: string): boolean => {
+  if (anchor.origin !== origin) return false;
+  return anchor.target !== '_blank';
+};
+
+// Tracks nav/CTA clicks only: links outside every `data-link-location` region
+// (`other`) are skipped to keep the event volume down. Capture-phase, one call per click.
+export const publishInternalLinkClick = (host: ZarazHost, event: Pick<Event, 'target'>): void => {
+  const anchor = findAnchor(event.target);
+  if (anchor === null) return;
+  if (!isInternalNavigation(anchor, window.location.origin)) return;
+  const linkLocation = resolveLinkLocation(anchor);
+  if (linkLocation === OTHER_LINK_LOCATION) return;
+  zarazTrack(host, 'internal_link_click', {
+    link_url: `${anchor.pathname}${anchor.search}`,
+    link_location: linkLocation,
+    link_text: (anchor.textContent ?? '').trim().slice(0, LINK_TEXT_MAX_LENGTH),
+  });
+};
+
 // Fires `contact_form_start` once per form element (a re-visited /contact has a new form).
 export const createFormStartTracker = (host: ZarazHost) => {
   const started = new WeakSet<Element>();
@@ -47,7 +76,14 @@ type BindTarget = ZarazHost & PageSource & Pick<Window, 'addEventListener'> & { 
 export const bindZaraz = (win: BindTarget): void => {
   if (win.__zarazBound) return;
   win.__zarazBound = true;
-  win.addEventListener('click', (event) => publishLinkLocation(win, event), { capture: true });
+  win.addEventListener(
+    'click',
+    (event) => {
+      publishLinkLocation(win, event);
+      publishInternalLinkClick(win, event);
+    },
+    { capture: true },
+  );
   win.addEventListener('input', createFormStartTracker(win), { capture: true });
   win.document.addEventListener('astro:page-load', () => publishPageContext(win, win));
 };

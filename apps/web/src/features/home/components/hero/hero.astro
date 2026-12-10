@@ -8,6 +8,7 @@ import EchoText from '@components/echo-text/echo-text.astro';
 import { SystemAnnotation } from '@components/system-annotation';
 import TypewriterText from '@components/typewriter-text/typewriter-text.astro';
 
+import BookingLink from '../../../shared/booking-link.astro';
 import * as styles from './styles.css';
 
 type Props = {
@@ -33,6 +34,7 @@ const buttons = [
   <div class={styles.buttons}>
     {buttons.map((button) => <LinkButton variant={button.variant} href={button.href}>{button.label}</LinkButton>)}
   </div>
+  <BookingLink location="home_booking" />
   <SystemAnnotation tone="danger" className={styles.annotationEnd}>▸ not found</SystemAnnotation>
   <SystemAnnotation tone="muted" className={styles.annotationCoords}>35.6595 / 139.7006<span class={styles.squareBlue} aria-hidden="true"></span><span class={styles.squareRed} aria-hidden="true"></span></SystemAnnotation>
 </header>

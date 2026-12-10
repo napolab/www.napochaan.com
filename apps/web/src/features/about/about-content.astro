@@ -8,6 +8,7 @@ import ContactList from '@components/contact-list/contact-list.astro';
 import RichText from '@components/rich-text/rich-text.astro';
 import { SectionHeading } from '@components/section-heading';
 
+import BookingLink from '../shared/booking-link.astro';
 import { SkillMatrix } from './components/skill-matrix';
 import { TagCloud } from './components/tag-cloud';
 import { Whoami } from './components/whoami';
@@ -59,5 +60,6 @@ const kicker = '// フルスタックエンジニア · DJ · VJ — リアル /
   <section class={s.cell}>
     <SectionHeading no="06">contact</SectionHeading>
     <ContactList items={profile.contacts} />
+    <BookingLink location="about_booking" />
   </section>
 </main>
