@@ -7,14 +7,18 @@ import type { XSyndicationPost, XSyndicationPostFields } from '@utils/x-embed/sy
 // 箱の幅 B での予約高さ = fixed[bucket] + (min(B, 550) − 51) × mediaRatio
 //   - bucket: B < 300 → phone / 300 ≤ B < 360 → narrow / 360 ≤ B < 500 → mid / B ≥ 500 → wide
 //   - fixed:  上下マージン 20px・ヘッダ・本文の行・日時・アクション行・メディア前の余白・
-//             引用カードの枠など、幅でほぼ変わらない部分(本文の行数は bucket の代表幅で数える)
-//   - mediaRatio: 単一メディアの min(高さ / 幅, 1)。縦長の動画や 4:5 の写真は正方形に描かれる
+//             引用カードの枠と引用先の本文の行など、幅でほぼ変わらない部分(行数は bucket の
+//             代表幅で数える)。メディアの実幅と W − 51 の差 × 比率もここに入る
+//   - mediaRatio: メディアのブロック(本文・引用先)ごとの比率の和。1 枚は min(高さ / 幅, 1)
+//             (縦長の動画や 4:5 の写真は正方形に描かれる)、2 枚のグリッドは 16:9 で 0.5625
 // 同じ式を x-embed の styles.css.ts が CSS(コンテナクエリ + calc)で持つ。定数の一致は
 // converters/x-embed/reserve-css-sync.test.ts が styles.css.ts のソースを読んで固定する。
 //
-// 係数は 7 ポストを幅 250〜550px で実測した値(./fixtures/measured.json)に合わせてある。
-// 較正していない形(複数メディア・リンクカード / 投票・返信・編集済み・長文・引用先に
-// メディアが重なるもの)は undefined を返し、呼び出し側は従来の 16rem に戻す。
+// 係数は 9 ポストを幅 250〜550px で実測した値(./fixtures/measured.json)に合わせてある。
+// 較正していない形(3 枚以上のメディア・引用先の複数メディア・リンクカード / 投票・返信・
+// 編集済み・長文)は undefined を返し、呼び出し側は従来の 16rem に戻す。
+// 1 つの bucket の中で本文の折り返しが何行も変わる長い文(2125922051739533660 など)は、
+// 定数 1 つでは bucket の端で数十 px ずれる(reserve.test.ts に実測との差を固定してある)。
 
 export type XEmbedBucket = 'phone' | 'narrow' | 'mid' | 'wide';
 
@@ -35,20 +39,49 @@ export const X_EMBED_NARROW_MIN_WIDTH_PX = 300;
 export const X_EMBED_MID_MIN_WIDTH_PX = 360;
 export const X_EMBED_WIDE_MIN_WIDTH_PX = 500;
 
+type QuoteLayout = {
+  // 引用カードの枠 + ヘッダ(引用先の本文とメディアは別に足す)。
+  basePX: number;
+  fontSizePX: number;
+  lineHeightPX: number;
+  // 引用先の本文とメディアの間。
+  mediaGapPX: number;
+};
+
 type Layout = {
   fontSizePX: number;
   lineHeightPX: number;
   // テキストもメディアも無いときの高さ(マージン 20px + ヘッダ + 日時 + アクション行)。
   basePX: number;
-  // 本文とメディアの間。
+  // 本文とメディア(1 枚 / 2 枚グリッド)の間。
   mediaGapPX: number;
-  // 引用カード(枠 + ヘッダ + 引用先メディアまでの余白)。引用先の本文の行は別に足す。
-  quoteBasePX: number;
+  // メディアの実際の幅 = W − mediaInsetPX(本文・引用先とも)。式は W − 51 で持つので、
+  // 差 (51 − mediaInsetPX) × 比率 を fixed に足す。
+  mediaInsetPX: number;
+  quote: QuoteLayout;
 };
 
-const NARROW_LAYOUT = { fontSizePX: 14, lineHeightPX: 19, basePX: 210, mediaGapPX: 24, quoteBasePX: 81 } as const satisfies Layout;
+// 引用カードの枠 48 / 52・引用先の本文とメディアの間 22 / 24・メディアの実幅 W − 34 / W − 36 は
+// 2125922051739533660 を要素ごとに測った値(幅 300 / 450 / 550)。本文の行は 19 / 24px、
+// 引用先の行は 19 / 20px ちょうどで、CJK の本文でも行の高さは増えない。mediaGapPX は 1 枚の
+// メディアを持つ 5 ポストに合わせた値(グリッドの前は実測 12 / 13)。
+const NARROW_LAYOUT = {
+  fontSizePX: 14,
+  lineHeightPX: 19,
+  basePX: 210,
+  mediaGapPX: 14,
+  mediaInsetPX: 34,
+  quote: { basePX: 48, fontSizePX: 14, lineHeightPX: 19, mediaGapPX: 22 },
+} as const satisfies Layout;
 
-const WIDE_LAYOUT = { fontSizePX: 20, lineHeightPX: 24, basePX: 221, mediaGapPX: 22, quoteBasePX: 85 } as const satisfies Layout;
+const WIDE_LAYOUT = {
+  fontSizePX: 20,
+  lineHeightPX: 24,
+  basePX: 221,
+  mediaGapPX: 14,
+  mediaInsetPX: 36,
+  quote: { basePX: 52, fontSizePX: 15, lineHeightPX: 20, mediaGapPX: 24 },
+} as const satisfies Layout;
 
 // 各 bucket の本文の行数を数える代表の箱の幅。wide はデスクトップの実寸(550px 固定)。
 // phone の 270 は実機の本文幅(360 / 390px 幅の画面で figure 252 / 277px)の間で、実測との
@@ -63,17 +96,19 @@ const BUCKETS = {
 // 本文の幅 = W − 49。
 const TEXT_INSET_PX = 49;
 
-// 引用カードの中の本文(15px / 20px)。左右に 12px ずつの内側余白。
-const QUOTED_TEXT = { fontSizePX: 15, lineHeightPX: 20, insetPX: X_EMBED_MEDIA_INSET_PX + 24 } as const;
-
-// CJK / 全角を含む本文は実測で数 px 高い(フォントのフォールバックによる行ボックス差)。
-const CJK_EXTRA_PX = 6;
+// 引用カードの中の本文の折り返し幅 = W − 63。実測の行数(2125922051739533660 の 4 段落を
+// 12 幅で)に合わせた実効値で、DOM で測った本文の箱(W − 56〜60)より狭い(禁則で行末が
+// 早く折れる分を含む)。
+const QUOTED_TEXT_INSET_PX = 63;
 
 const CALIBRATED_MEDIA_TYPES: ReadonlySet<string> = new Set(['photo', 'video', 'animated_gif']);
 
-type Media = { width: number; height: number };
+// 2 枚のメディアは横並びのグリッドで、元の縦横比によらず 16:9 の箱に収まる。
+const GRID_RATIO = 0.5625;
 
-type PostShape = { text: string; media: Media | undefined };
+type MediaBlock = { kind: 'single'; ratio: number } | { kind: 'grid' };
+
+type PostShape = { text: string; media: MediaBlock | undefined };
 
 type EmbedShape = PostShape & { quoted: PostShape | undefined };
 
@@ -143,8 +178,6 @@ const glyphWidthEm = (char: string): number => {
 
 const widthEmOf = (token: string): number => Array.from(token).reduce((sum, char) => sum + glyphWidthEm(char), 0);
 
-export const hasWideGlyph = (text: string): boolean => WIDE_CHAR.test(text);
-
 // --- line breaking --------------------------------------------------------------------
 
 // 全角文字は 1 字ずつ、それ以外は空白で区切った語ごとに折り返す。
@@ -192,52 +225,91 @@ export const estimateTextLinesAt = (fields: XSyndicationPostFields, boxWidthPX: 
 
 // --- shape ----------------------------------------------------------------------------
 
-const isCalibratedPost = (fields: XSyndicationPostFields): boolean => {
+// 較正したメディアの枚数。本文は 1 枚か 2 枚のグリッド、引用先は 1 枚だけ。
+// 2 枚グリッドの実測は写真 + 動画の 1 組(2125922051739533660)だけで、写真 2 枚や 3〜4 枚の
+// グリッド(段組みが変わる)、引用先のグリッドは測っていない。外れた予約は小さすぎても
+// 大きすぎてもずれを生む(大きすぎる分は ready で min-height が外れるときに詰まる)ので、
+// 測っていない形は undefined にして従来の 16rem に任せる。
+const MAX_OWN_MEDIA = 2;
+const MAX_QUOTED_MEDIA = 1;
+
+type MediaDetail = NonNullable<XSyndicationPostFields['mediaDetails']>[number];
+
+const isCalibratedPost = (fields: XSyndicationPostFields, maxMedia: number): boolean => {
   if (fields.card !== undefined || fields.note_tweet !== undefined) return false;
   if (fields.in_reply_to_status_id_str !== undefined || fields.isEdited === true) return false;
   const media = fields.mediaDetails ?? [];
-  if (media.length > 1) return false;
+  if (media.length > maxMedia) return false;
 
   return media.every((item) => CALIBRATED_MEDIA_TYPES.has(item.type));
 };
 
-const postShapeOf = (fields: XSyndicationPostFields): PostShape | undefined => {
-  if (!isCalibratedPost(fields)) return undefined;
-  const [media] = fields.mediaDetails ?? [];
+const mediaBlockOf = (media: readonly MediaDetail[]): MediaBlock | undefined => {
+  const [first, second] = media;
+  if (first === undefined) return undefined;
+  if (second !== undefined) return { kind: 'grid' };
 
-  return { text: visibleTextOf(fields), media: media === undefined ? undefined : { width: media.original_info.width, height: media.original_info.height } };
+  // 縦長の動画や 4:5 の写真は正方形に描かれる。
+  return { kind: 'single', ratio: Math.min(first.original_info.height / first.original_info.width, 1) };
+};
+
+const postShapeOf = (fields: XSyndicationPostFields, maxMedia: number): PostShape | undefined => {
+  if (!isCalibratedPost(fields, maxMedia)) return undefined;
+
+  return { text: visibleTextOf(fields), media: mediaBlockOf(fields.mediaDetails ?? []) };
 };
 
 const embedShapeOf = (post: XSyndicationPost): EmbedShape | undefined => {
-  const own = postShapeOf(post);
+  const own = postShapeOf(post, MAX_OWN_MEDIA);
   if (own === undefined) return undefined;
   if (post.quoted_tweet === undefined) return { ...own, quoted: undefined };
-  const quoted = postShapeOf(post.quoted_tweet);
-  // mediaRatio は 1 枚分しか持てない: 本文と引用先の両方にメディアがあるものは未較正。
-  if (quoted === undefined || (own.media !== undefined && quoted.media !== undefined)) return undefined;
+  const quoted = postShapeOf(post.quoted_tweet, MAX_QUOTED_MEDIA);
+  if (quoted === undefined) return undefined;
 
   return { ...own, quoted };
 };
 
 // --- height ---------------------------------------------------------------------------
 
-const mediaRatioOf = (media: Media | undefined): number => (media === undefined ? 0 : Math.min(media.height / media.width, 1));
+const ratioOf = (media: MediaBlock | undefined): number => {
+  if (media === undefined) return 0;
+  switch (media.kind) {
+    case 'single':
+      return media.ratio;
+    case 'grid':
+      return GRID_RATIO;
+  }
+};
+
+// メディアのブロックの高さのうち (W − 51) × 比率 を超える分(幅の差 × 比率)と前の余白。幅によらないので fixed に入れる。
+const mediaFixedPX = (media: MediaBlock | undefined, gapPX: number, layout: Layout): number => {
+  if (media === undefined) return 0;
+
+  return gapPX + (X_EMBED_MEDIA_INSET_PX - layout.mediaInsetPX) * ratioOf(media);
+};
+
+const quotedLinesOf = (text: string, layout: Layout, widgetWidth: number): number => countTextLines(text, { fontSizePX: layout.quote.fontSizePX, textWidthPX: widgetWidth - QUOTED_TEXT_INSET_PX });
+
+/** Lines of the quoted post's text at a box width (0 without a quote; used by the calibration test). */
+export const estimateQuotedTextLinesAt = (post: XSyndicationPost, boxWidthPX: number): number => {
+  if (post.quoted_tweet === undefined) return 0;
+
+  return quotedLinesOf(visibleTextOf(post.quoted_tweet), layoutAt(boxWidthPX), Math.min(boxWidthPX, X_EMBED_MAX_WIDTH_PX));
+};
 
 const quoteHeightPX = (quoted: PostShape | undefined, layout: Layout, widgetWidth: number): number => {
   if (quoted === undefined) return 0;
-  const lines = countTextLines(quoted.text, { fontSizePX: QUOTED_TEXT.fontSizePX, textWidthPX: widgetWidth - QUOTED_TEXT.insetPX });
+  const lines = quotedLinesOf(quoted.text, layout, widgetWidth);
 
-  return layout.quoteBasePX + lines * QUOTED_TEXT.lineHeightPX;
+  return layout.quote.basePX + lines * layout.quote.lineHeightPX + mediaFixedPX(quoted.media, layout.quote.mediaGapPX, layout);
 };
 
 const fixedHeightPX = (shape: EmbedShape, bucket: XEmbedBucket): number => {
   const { layout, boxWidthPX } = BUCKETS[bucket];
   const widgetWidth = Math.min(boxWidthPX, X_EMBED_MAX_WIDTH_PX);
   const lines = countTextLines(shape.text, { fontSizePX: layout.fontSizePX, textWidthPX: widgetWidth - TEXT_INSET_PX });
-  const cjk = hasWideGlyph(shape.text) ? CJK_EXTRA_PX : 0;
-  const mediaGap = shape.media === undefined ? 0 : layout.mediaGapPX;
 
-  return Math.round(layout.basePX + lines * layout.lineHeightPX + cjk + mediaGap + quoteHeightPX(shape.quoted, layout, widgetWidth));
+  return Math.round(layout.basePX + lines * layout.lineHeightPX + mediaFixedPX(shape.media, layout.mediaGapPX, layout) + quoteHeightPX(shape.quoted, layout, widgetWidth));
 };
 
 /**
@@ -250,7 +322,8 @@ export const estimateXEmbedReserve = (post: XSyndicationPost): XEmbedReserve | u
 
   return {
     fixed: { phone: fixedHeightPX(shape, 'phone'), narrow: fixedHeightPX(shape, 'narrow'), mid: fixedHeightPX(shape, 'mid'), wide: fixedHeightPX(shape, 'wide') },
-    mediaRatio: Math.round(mediaRatioOf(shape.media ?? shape.quoted?.media) * 10000) / 10000,
+    // 本文と引用先のメディアは縦に積まれるので、比率は足し合わせる(1 を超えうる)。
+    mediaRatio: Math.round((ratioOf(shape.media) + ratioOf(shape.quoted?.media)) * 10000) / 10000,
   };
 };
 
