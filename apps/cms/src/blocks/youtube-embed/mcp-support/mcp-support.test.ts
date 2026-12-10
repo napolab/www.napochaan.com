@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { youtubeEmbedProvider } from '../embed-provider';
+import { formatYouTubeEmbedMarkdown } from '../markdown-format';
 
 import { youtubeEmbedMcpSupport } from '.';
 
@@ -38,6 +39,60 @@ describe('youtubeEmbedMcpSupport.validateFences', () => {
   it('does not flag the standalone link syntax', () => {
     expect(youtubeEmbedMcpSupport.validateFences(`intro\n\n${URL_HTTPS}\n\noutro`)).toEqual([]);
   });
+
+  // 対になる _ / * を含む単独行 URL は lexical の italic/bold transformer に分割され、
+  // 埋め込みにならず URL も壊れる(実測)。mcp-write-strict に従い回復指示つきで拒否する。
+  describe('emphasis-prone standalone URL lines', () => {
+    const PRONE = 'https://youtu.be/_abcdefghi_';
+
+    it('rejects a standalone URL whose _ would be read as emphasis, with both escape hatches and the line quoted', () => {
+      const errors = youtubeEmbedMcpSupport.validateFences(`intro\n\n${PRONE}\n\noutro`);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('強調');
+      expect(errors[0]).toContain('\\_');
+      expect(errors[0]).toContain('[キャプション](URL)');
+      expect(errors[0]).toContain(`該当行: ${PRONE}`);
+    });
+
+    it('rejects a standalone URL whose query contains *x*', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`${URL_HTTPS}&t=*x*`)).toHaveLength(1);
+    });
+
+    it('rejects an indented standalone URL line (trimmed before checking)', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`  ${PRONE}  `)).toHaveLength(1);
+    });
+
+    it('accepts the backslash-escaped form', () => {
+      expect(youtubeEmbedMcpSupport.validateFences('https://youtu.be/\\_abcdefghi\\_')).toEqual([]);
+      expect(youtubeEmbedMcpSupport.validateFences(`${URL_HTTPS}&t=\\*x\\*`)).toEqual([]);
+    });
+
+    it('accepts the [caption](URL) form', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`[live](${PRONE})`)).toEqual([]);
+    });
+
+    it('accepts a URL with a single unpairable _', () => {
+      expect(youtubeEmbedMcpSupport.validateFences('https://youtu.be/_abcdefghij')).toEqual([]);
+    });
+
+    it('ignores inline URLs inside a sentence (they never become embeds)', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(`見て ${PRONE} です`)).toEqual([]);
+    });
+
+    it('ignores non-YouTube URLs', () => {
+      expect(youtubeEmbedMcpSupport.validateFences('https://example.com/_a_')).toEqual([]);
+    });
+
+    it('ignores lines inside ``` code fences (example text)', () => {
+      expect(youtubeEmbedMcpSupport.validateFences(['```bash', PRONE, '```'].join('\n'))).toEqual([]);
+    });
+
+    it('accepts every caption-less export of an emphasis-prone URL (get_post output passes update_post)', () => {
+      for (const url of [PRONE, 'https://youtu.be/__abcdefgh_', `${URL_HTTPS}&t=_x_`, `${URL_HTTPS}&t=*x*`, 'https://www.youtube.com/watch?v=_abcdefghi_&t=_x_']) {
+        expect(youtubeEmbedMcpSupport.validateFences(formatYouTubeEmbedMarkdown(url, ''))).toEqual([]);
+      }
+    });
+  });
 });
 
 // 変換規則の網羅は provider 単体(../embed-provider/embed-provider.test.ts)と
@@ -62,6 +117,11 @@ describe('youtubeEmbedMcpSupport.syntaxHelp', () => {
     expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('watch?v=');
     expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('youtu.be');
     expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('/embed/');
+  });
+
+  it('explains the emphasis escape hatch for URLs containing _ / *', () => {
+    expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('\\_');
+    expect(youtubeEmbedMcpSupport.syntaxHelp).toContain('強調');
   });
 
   it('notes that inline links stay links', () => {

@@ -22,6 +22,24 @@ describe('formatYouTubeEmbedMarkdown', () => {
   it('leaves parentheses in the caption unescaped', () => {
     expect(formatYouTubeEmbedMarkdown(URL_HTTPS, 'live (2024)')).toBe(`[live (2024)](${URL_HTTPS})`);
   });
+
+  // 素の URL 行は lexical の italic/bold transformer に分割されうる。対になる _ / * を
+  // 含む URL は \_ / \* にエスケープして書き出す(importer が文字どおりに戻す — 実測)。
+  it('backslash-escapes _ in a caption-less emphasis-prone URL', () => {
+    expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghi_', '')).toBe('https://youtu.be/\\_abcdefghi\\_');
+  });
+
+  it('backslash-escapes * in a caption-less emphasis-prone URL', () => {
+    expect(formatYouTubeEmbedMarkdown(`${URL_HTTPS}&t=*x*`, '')).toBe(`${URL_HTTPS}&t=\\*x\\*`);
+  });
+
+  it('leaves a URL with a single (unpairable) _ as written', () => {
+    expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghij', '')).toBe('https://youtu.be/_abcdefghij');
+  });
+
+  it('does not escape the URL inside [caption](url) (the link destination is never split)', () => {
+    expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghi_', 'live')).toBe('[live](https://youtu.be/_abcdefghi_)');
+  });
 });
 
 // escape(この module)⇔ unescape(汎用層 @utils/lexical/link-embed)は別 module に

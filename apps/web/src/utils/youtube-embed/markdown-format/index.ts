@@ -1,3 +1,5 @@
+import { escapeEmphasis, isEmphasisProne } from '../emphasis';
+
 // youtube-embed の公開 Markdown 構文(標準リンク形式)の export 側 formatter。
 // block field → 単独行の URL / [caption](URL)。web では llms.txt / .md の
 // renderYouTubeEmbed(src/utils/lexical/to-markdown)が使う。
@@ -10,9 +12,13 @@
 
 const escapeCaption = (caption: string): string => caption.replace(/([[\]])/g, '\\$1');
 
+// caption なしで書き出す URL。強調として分割されうる形(../emphasis)は _ / * を
+// \_ / \* にエスケープする。[caption](URL) のリンク先は分割されないのでそのまま。
+const bareURLOf = (url: string): string => (isEmphasisProne(url) ? escapeEmphasis(url) : url);
+
 // block field → 公開 Markdown(単独行)。caption 空なら素の URL、あれば [caption](URL)。
 export const formatYouTubeEmbedMarkdown = (url: string, caption: string): string => {
-  if (caption === '') return url;
+  if (caption === '') return bareURLOf(url);
 
   return `[${escapeCaption(caption)}](${url})`;
 };

@@ -21,4 +21,12 @@ describe('formatYouTubeEmbedMarkdown', () => {
   it('leaves parentheses in the caption unescaped', () => {
     expect(formatYouTubeEmbedMarkdown(URL_HTTPS, 'live (2024)')).toBe(`[live (2024)](${URL_HTTPS})`);
   });
+
+  it('backslash-escapes _ / * in a caption-less emphasis-prone URL', () => {
+    expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghi_', '')).toBe('https://youtu.be/\\_abcdefghi\\_');
+  });
+
+  it('does not escape the URL inside [caption](url)', () => {
+    expect(formatYouTubeEmbedMarkdown('https://youtu.be/_abcdefghi_', 'live')).toBe('[live](https://youtu.be/_abcdefghi_)');
+  });
 });

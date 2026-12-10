@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { escapeEmphasis as escapeCMS, isEmphasisProne as isProneCMS } from '../../../../cms/src/blocks/youtube-embed/emphasis';
 import { formatYouTubeEmbedMarkdown as formatCMS } from '../../../../cms/src/blocks/youtube-embed/markdown-format';
 import { parseYouTubeVideoID as parseCMS } from '../../../../cms/src/blocks/youtube-embed/parse-url';
+import { escapeEmphasis as escapeWeb, isEmphasisProne as isProneWeb } from './emphasis';
 import { formatYouTubeEmbedMarkdown as formatWeb } from './markdown-format';
 import { parseYouTubeVideoID as parseWeb } from './parse-url';
 
@@ -31,6 +33,19 @@ const URL_CASES = [
 
 const CAPTION_CASES = ['', 'Rick roll', 'a [b] c', 'live (2024)'];
 
+// 強調として分割されうる URL(caption なしの export でエスケープされる)とその境界例。
+const EMPHASIS_URL_CASES = [
+  `https://www.youtube.com/watch?v=${ID}`,
+  'https://youtu.be/_abcdefghi_',
+  'https://youtu.be/__abcdefgh_',
+  'https://youtu.be/_abcdefghij',
+  'https://youtu.be/a_b_cdefghi',
+  'https://www.youtube.com/watch?v=_abcdefghi_&t=_x_',
+  `https://www.youtube.com/watch?v=${ID}&t=*x*`,
+  `https://www.youtube.com/watch?v=${ID}&t=\\*x\\*`,
+  'https://youtu.be/\\_abcdefghi\\_',
+];
+
 describe('youtube-embed web ⇔ cms copies', () => {
   it.each(URL_CASES)('parse-url agrees on %j', (url) => {
     expect(parseWeb(url)).toEqual(parseCMS(url));
@@ -39,6 +54,15 @@ describe('youtube-embed web ⇔ cms copies', () => {
   it.each(CAPTION_CASES)('markdown-format agrees on caption %j', (caption) => {
     const url = `https://www.youtube.com/watch?v=${ID}`;
 
+    expect(formatWeb(url, caption)).toBe(formatCMS(url, caption));
+  });
+
+  it.each(EMPHASIS_URL_CASES)('emphasis detection and escape agree on %j', (url) => {
+    expect(isProneWeb(url)).toBe(isProneCMS(url));
+    expect(escapeWeb(url)).toBe(escapeCMS(url));
+  });
+
+  it.each(EMPHASIS_URL_CASES.flatMap((url) => CAPTION_CASES.map((caption) => [url, caption] as const)))('markdown-format agrees on %j with caption %j', (url, caption) => {
     expect(formatWeb(url, caption)).toBe(formatCMS(url, caption));
   });
 });
