@@ -3,10 +3,12 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { TITLE_JP_VAR } from './font-vars';
 import { tokens } from './tokens';
 
-// The Typekit faces (digibop, config-mono-vf) load async, so until they resolve the
-// token stacks paint a local fallback. Each stack names a metric-matched
+// The web fonts load async (the Typekit faces digibop / config-mono-vf, and the
+// self-hosted M PLUS 1 / Zen Kaku Gothic New subsets), so until they resolve the token
+// stacks paint a local fallback. Each stack names a metric-matched
 // "<family> Fallback" @font-face declared in global.css (render-blocking, local()
 // sources only), so the swap does not reflow the page (CLS). global.css is plain CSS
 // and cannot import the token, so this test reads its source and asserts both sides.
@@ -16,7 +18,7 @@ const fontFaceBlocks = (family: string): string[] => [...globalCSS.matchAll(/@fo
 
 const localSources = (block: string): string[] => [...block.matchAll(/local\('([^']+)'\)/g)].map(([, name = '']) => name);
 
-describe('metric-matched fallbacks for the async Typekit faces', () => {
+describe('metric-matched fallbacks for the async web fonts', () => {
   it('puts each fallback right after its web font in the token stack', () => {
     expect(tokens.fonts.display.value).toMatch(/^"digibop", "digibop Fallback",/);
     expect(tokens.fonts.mono.value).toMatch(/^"config-mono-vf", "config-mono-vf Fallback",/);
@@ -58,8 +60,22 @@ describe('metric-matched fallbacks for the async Typekit faces', () => {
     expect(block).toMatch(/size-adjust:\s*111%/);
   });
 
+  it('puts a vertical-metric-matched Japanese gothic fallback right after the title web font', () => {
+    expect(tokens.fonts.titleJP.value).toBe(`var(${TITLE_JP_VAR}), "Zen Kaku Gothic New Fallback", sans-serif`);
+    const [block] = fontFaceBlocks('Zen Kaku Gothic New Fallback');
+    if (block === undefined) throw new Error('Zen Kaku Gothic New Fallback @font-face is missing from global.css');
+    expect(localSources(block)).toEqual(['HiraginoSans-W5', 'Hiragino Sans W5', 'YuGothic-Medium', 'Yu Gothic Medium', 'NotoSansCJKjp-Medium', 'Noto Sans CJK JP Medium']);
+    expect(block).toMatch(/ascent-override:\s*116%/);
+    expect(block).toMatch(/descent-override:\s*28\.8%/);
+    expect(block).toMatch(/line-gap-override:\s*0%/);
+    // Japanese is 1em in both faces: only the vertical metrics differ.
+    expect(block).not.toMatch(/size-adjust/);
+  });
+
   it('keeps the fallbacks local-only (global.css is render-blocking)', () => {
-    for (const block of [...fontFaceBlocks('digibop Fallback'), ...fontFaceBlocks('config-mono-vf Fallback'), ...fontFaceBlocks('M PLUS 1 Fallback')]) {
+    const blocks = [...fontFaceBlocks('digibop Fallback'), ...fontFaceBlocks('config-mono-vf Fallback'), ...fontFaceBlocks('M PLUS 1 Fallback'), ...fontFaceBlocks('Zen Kaku Gothic New Fallback')];
+    expect(blocks).toHaveLength(5);
+    for (const block of blocks) {
       expect(block).not.toMatch(/url\(/);
     }
   });
