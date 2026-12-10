@@ -46,9 +46,21 @@ export type YouTubeEmbedBlock = {
 };
 
 /**
+ * The serialized fields of the `x-embed` lexical block (see
+ * `apps/cms/src/blocks/x-embed`). Hand-declared for the same reason as the blocks
+ * above. The write path validates that `url` is a parseable X (Twitter) post URL;
+ * the converter re-validates (parseXPostURL) and renders nothing on failure.
+ */
+export type XEmbedBlock = {
+  readonly blockType: 'x-embed';
+  readonly url?: string;
+  readonly caption?: string;
+};
+
+/**
  * Node types handled by the rich-text JSX converters: every Payload default
- * Lexical node plus the project's custom `image-row`, `Code`, and
- * `youtube-embed` blocks. When a collection adds another custom block, widen
+ * Lexical node plus the project's custom `image-row`, `Code`, `youtube-embed`
+ * and `x-embed` blocks. When a collection adds another custom block, widen
  * this union and add a matching converter.
  */
-export type NodeTypes = DefaultNodeTypes | SerializedBlockNode<ImageRowBlock> | SerializedBlockNode<CodeBlock> | SerializedBlockNode<YouTubeEmbedBlock>;
+export type NodeTypes = DefaultNodeTypes | SerializedBlockNode<ImageRowBlock> | SerializedBlockNode<CodeBlock> | SerializedBlockNode<YouTubeEmbedBlock> | SerializedBlockNode<XEmbedBlock>;

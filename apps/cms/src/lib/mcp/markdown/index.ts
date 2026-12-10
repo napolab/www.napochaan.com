@@ -4,6 +4,7 @@ import { createLinkEmbedTransform } from '@utils/lexical/link-embed';
 
 import { codeMcpSupport } from '../../../blocks/code/mcp-support';
 import { imageRowMcpSupport } from '../../../blocks/image-row/mcp-support';
+import { xEmbedMcpSupport } from '../../../blocks/x-embed/mcp-support';
 import { youtubeEmbedMcpSupport } from '../../../blocks/youtube-embed/mcp-support';
 
 import type { McpBlockSupport } from './block-support';
@@ -41,7 +42,9 @@ export const createMarkdownCodec = <TBody extends SerializedEditorState>(editorC
 // 結果を連結する(Payload 自身の markdown transformer は jsx.customStartRegex で
 // first-match dispatch 済みなので、この層で二重にやる必要はない)。linkEmbedProvider
 // だけは first-match 合成(下の transformBlockLinkEmbeds)で、優先順 = この登録順。
-const blockSupports: readonly McpBlockSupport[] = [imageRowMcpSupport, youtubeEmbedMcpSupport, codeMcpSupport];
+// youtube-embed と x-embed の provider が受ける URL は host が交わらない(互いに素)ため、
+// 両者の相対順は first-match の結果に影響しない。
+const blockSupports: readonly McpBlockSupport[] = [imageRowMcpSupport, youtubeEmbedMcpSupport, xEmbedMcpSupport, codeMcpSupport];
 
 const SUPPORTED_BLOCK_TYPES = blockSupports.map((plugin) => plugin.blockType);
 

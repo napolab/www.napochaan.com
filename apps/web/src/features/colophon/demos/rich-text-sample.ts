@@ -5,8 +5,8 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 
 // A lexical document exercising every node the RichText renderer supports —
 // headings, inline formats, links, lists, blockquote, a fenced code block, a
-// horizontal rule, a single image upload, and the custom image-row block. Used
-// only by the colophon RichText demo.
+// horizontal rule, a single image upload, the custom image-row block and the
+// youtube / X embeds. Used only by the colophon RichText demo.
 const makeText = (text: string, format = 0) => ({
   type: 'text',
   text,
@@ -53,6 +53,17 @@ const makeYouTube = (url: string, caption: string) => ({
   format: '',
   version: 2,
   fields: { id: 'demo-youtube', blockType: 'youtube-embed', url, caption },
+});
+
+// An `x-embed` lexical block node (apps/cms/src/blocks/x-embed, blockType 'x-embed').
+// Server-side it renders a fallback link card; on the page the <x-embed> element
+// lazily loads X's widgets.js and mounts the post (the colophon's <no-action> wrapper
+// keeps the fallback link from navigating).
+const makeXEmbed = (url: string, caption: string) => ({
+  type: 'block',
+  format: '',
+  version: 2,
+  fields: { id: 'demo-x', blockType: 'x-embed', url, caption },
 });
 
 // A single image upload node shaped like Payload returns it, exercising the
@@ -181,6 +192,7 @@ const raw: unknown = {
       },
       makeCode('typescript', skylineSnippet),
       makeYouTube('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'YouTube embed / demo'),
+      makeXEmbed('https://x.com/jack/status/20', 'X post embed / demo'),
       makeUpload(vrchatGlitch, 'VRChat アバター glitch', 'single / 2024'),
       {
         type: 'block',

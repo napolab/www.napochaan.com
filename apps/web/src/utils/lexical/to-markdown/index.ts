@@ -1,3 +1,4 @@
+import { formatXEmbedMarkdown } from '../../x-embed/markdown-format';
 import { formatYouTubeEmbedMarkdown } from '../../youtube-embed/markdown-format';
 import { fenceForCode } from '../../code-fence';
 
@@ -219,6 +220,18 @@ const renderYouTubeEmbed = (fields: Record<string, unknown>): string | undefined
   return formatYouTubeEmbedMarkdown(url, caption);
 };
 
+// The `x-embed` block (apps/cms/src/blocks/x-embed) stores an X post URL and an
+// optional caption — emit the same standalone link line the MCP write path accepts.
+// formatXEmbedMarkdown rewrites a bare URL that Markdown would split into emphasis
+// (`https://x.com/_a_/status/1`) to the canonical `https://x.com/i/status/<id>`.
+const renderXEmbed = (fields: Record<string, unknown>): string | undefined => {
+  const url = stringOf(fields, 'url');
+  if (url === undefined || url === '') return undefined;
+  const caption = stringOf(fields, 'caption') ?? '';
+
+  return formatXEmbedMarkdown(url, caption);
+};
+
 // Block renderer: returns the markdown for one top-level block, or undefined
 // for unknown/empty blocks (skipped by the caller).
 const renderBlock = (node: unknown, opts: LexicalToMarkdownOptions): string | undefined => {
@@ -257,6 +270,7 @@ const renderBlock = (node: unknown, opts: LexicalToMarkdownOptions): string | un
       if (fields.blockType === 'image-row') return renderImageRow(fields, opts);
       if (fields.blockType === 'Code') return renderCodeBlock(fields);
       if (fields.blockType === 'youtube-embed') return renderYouTubeEmbed(fields);
+      if (fields.blockType === 'x-embed') return renderXEmbed(fields);
 
       return undefined;
     }

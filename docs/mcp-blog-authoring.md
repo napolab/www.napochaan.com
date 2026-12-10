@@ -58,6 +58,19 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 - image-row を含む既存記事も `get_post` で本文(フェンス込みの Markdown)を取得でき、`update_post` で編集できる(`bodyEditable: true` が返る)。
 - フェンス内は「ちょうど2行」の `![media:<id>](caption)` のみ許可。それ以外の行数や、存在しない media id を指定すると `create_post` / `update_post` がエラーを返す。
 
+### X(旧 Twitter)のポストを埋め込む
+
+前後を空行にした単独行に、X のポスト URL だけを書くと埋め込みになる(動画付きポストも可)。キャプションを付けるときは `[キャプション](URL)` にする:
+
+    https://x.com/naporitan/status/1234567890123456789
+
+    [VJ 映像](https://x.com/naporitan/status/1234567890123456789)
+
+- 受け付ける URL は `https://x.com/<ユーザー名>/status/<ID>`、`https://twitter.com/...`(`www.` / `mobile.` も可)、`https://x.com/i/status/<ID>`。`?s=20` などの query は付いていてもよい。
+- 文中のインラインリンクは埋め込みにならず、通常のリンクのまま残る。
+- 素の URL 行に語境界の `_` や `*` が入っていると(例: ユーザー名 `_foo_`)、Markdown の強調として解釈されて URL が壊れるため、`create_post` / `update_post` がエラーを返す。その場合は `[キャプション](URL)` か `https://x.com/i/status/<ID>` で書く。
+- キャプションなしでこうした URL を持つ埋め込みは、`get_post` が `https://x.com/i/status/<ID>` 形式で返す。そのまま `update_post` すると、保存される URL もこの形式になる(ユーザー名と query は落ちるが、埋め込むポストは同じ)。
+
 ## works 入稿
 
 `/works` に載る制作物(`works` collection)も MCP から入稿できる。ツールは `list_works` / `get_work` / `create_work` / `update_work` / `publish_work` の 5 つ(削除ツールは無い — ポートフォリオの誤削除を避けるため、削除は admin UI で行う)。

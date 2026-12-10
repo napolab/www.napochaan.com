@@ -92,6 +92,12 @@ describe('validateBlockFences (registry aggregation)', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('廃止');
   });
+
+  it('surfaces the emphasis-prone bare X URL rejection reported by the x-embed plugin', () => {
+    const errors = validateBlockFences('intro\n\nhttps://x.com/_a_/status/1\n\noutro');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('i/status');
+  });
 });
 
 const YT_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
@@ -103,6 +109,12 @@ describe('transformBlockLinkEmbeds (registry provider composition)', () => {
     expect(body.root.children).toEqual([
       expect.objectContaining({ type: 'block', fields: expect.objectContaining({ blockType: 'youtube-embed', url: YT_URL, id: expect.stringMatching(/^[0-9a-f]{24}$/) }) }),
     ]);
+  });
+
+  it('applies the x-embed plugin provider: a bare X URL paragraph becomes an x-embed block node', () => {
+    const xURL = 'https://x.com/naporitan/status/1234567890123456789';
+    const paragraph = { type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text: xURL }] };
+    expect(transformBlockLinkEmbeds(bodyWith([paragraph])).root.children).toEqual([expect.objectContaining({ type: 'block', fields: expect.objectContaining({ blockType: 'x-embed', url: xURL }) })]);
   });
 
   it('leaves a tree without qualifying paragraphs unchanged (plugins without a provider are skipped)', () => {

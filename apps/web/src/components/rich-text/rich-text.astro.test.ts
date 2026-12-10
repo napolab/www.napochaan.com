@@ -56,6 +56,36 @@ describe('rich-text.astro', () => {
     expect(html.match(/<figure /g)).toHaveLength(2);
   });
 
+  it('renders an X post embed as a direct <x-embed> child around the fallback figure, with no island', async () => {
+    const x = { type: 'block', fields: { id: 'x', blockType: 'x-embed', url: 'https://x.com/jack/status/20', caption: 'first post' }, format: '', version: 2 };
+    const html = await render([paragraph('before'), x, paragraph('after')]);
+    expect(html).not.toContain('<astro-island');
+    expect(html.match(/<x-embed /g)).toHaveLength(1);
+    // The element sits between the paragraphs as a container child, not inside one.
+    expect(html).toMatch(/<\/p><x-embed class="[^"]+" status-id="20"><figure class="[^"]+"><div class="[^"]+" data-x-embed-target(="")?><a [^>]*href="https:\/\/x\.com\/jack\/status\/20"/);
+    expect(html).toMatch(/<a [^>]*target="_blank"[^>]*>/);
+    expect(html).toMatch(/<a [^>]*data-x-embed-fallback[^>]*>/);
+    expect(html).toContain('@jack のポストを X で見る');
+    expect(html).toContain('>first post</figcaption></figure></x-embed>');
+    expect(html).toContain('converters/x-embed/x-embed.astro?astro&type=script');
+  });
+
+  it('drops an X embed whose URL cannot be parsed', async () => {
+    const x = { type: 'block', fields: { id: 'x', blockType: 'x-embed', url: 'https://example.com/a' }, format: '', version: 2 };
+    const html = await render([paragraph('before'), x]);
+    expect(html).not.toContain('<x-embed');
+    expect(html).not.toContain('<figure');
+  });
+
+  // widgets.js and the <x-embed> driver ship only with x-embed.astro: a body without an
+  // X post carries no trace of either.
+  it('carries no x-embed element or script for a body without an X post', async () => {
+    const html = await render([paragraph('only text'), heading('h2', 'Title')]);
+    expect(html).not.toContain('<x-embed');
+    expect(html).not.toContain('x-embed.astro?astro&type=script');
+    expect(html).not.toContain('platform.twitter.com');
+  });
+
   it('keeps every block a direct child in document order', async () => {
     const html = await render([heading('h2', 'A'), paragraph('p1'), heading('h3', 'B'), paragraph('p2')]);
     expect(topLevelTags(html).filter((tag) => tag !== 'div')).toEqual(['h2', 'p', 'h3', 'p']);
@@ -75,7 +105,7 @@ describe('rich-text.astro', () => {
   });
 
   // Every converter the colophon sample exercises (headings, inline formats, links,
-  // lists, quote, hr, upload, image-row, youtube) except the async Shiki code block,
+  // lists, quote, hr, upload, image-row, youtube, x-embed) except the async Shiki code block,
   // which renderToStaticMarkup cannot render.
   it('renders the same markup as the React RichText for the colophon sample', async () => {
     const data: SerializedEditorState = { root: { ...richTextSample.root, children: richTextSample.root.children.filter((node) => !JSON.stringify(node).includes('"blockType":"Code"')) } };

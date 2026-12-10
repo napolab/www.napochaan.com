@@ -192,3 +192,27 @@ describe('lexicalToMarkdown: youtube-embed', () => {
     expect(lexicalToMarkdown(body, opts)).toBe('after');
   });
 });
+
+describe('lexicalToMarkdown: x-embed', () => {
+  const URL_POST = 'https://x.com/jack/status/20';
+
+  it('renders a URL-only x-embed block as a bare URL line', () => {
+    const body = state({ type: 'block', fields: { blockType: 'x-embed', url: URL_POST } });
+    expect(lexicalToMarkdown(body, opts)).toBe(URL_POST);
+  });
+
+  it('renders URL + caption as a [caption](url) line with [ ] escaped', () => {
+    const body = state({ type: 'block', fields: { blockType: 'x-embed', url: URL_POST, caption: 'first [post]' } });
+    expect(lexicalToMarkdown(body, opts)).toBe(`[first \\[post\\]](${URL_POST})`);
+  });
+
+  it('rewrites an emphasis-prone bare URL to the canonical /i/status/<id> form', () => {
+    const body = state({ type: 'block', fields: { blockType: 'x-embed', url: 'https://x.com/_a_/status/1' } });
+    expect(lexicalToMarkdown(body, opts)).toBe('https://x.com/i/status/1');
+  });
+
+  it('skips an x-embed block whose url field is missing', () => {
+    const body = state({ type: 'block', fields: { blockType: 'x-embed' } }, paragraph(text('after')));
+    expect(lexicalToMarkdown(body, opts)).toBe('after');
+  });
+});

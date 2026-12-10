@@ -81,6 +81,100 @@ describe('markdown codec round-trip for youtube-embed (real editorConfig)', () =
   });
 });
 
+const X_URL = 'https://x.com/naporitan/status/1234567890123456789';
+
+// x-embed も youtube-embed と同じ公開リンク行で往復する。emphasis-prone な URL は
+// export 側で正準形 https://x.com/i/status/<ID> に正規化される(read-path 正規化)。
+describe('markdown codec round-trip for x-embed (real editorConfig)', () => {
+  const roundTrip = async (fields: Record<string, unknown>) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const markdown = codec.toMarkdown(bodyWithBlock({ blockType: 'x-embed', id: 'seed-id', ...fields }));
+    const body = codec.toLexical(markdown);
+    const roundTripped = blockFieldsOf(body);
+    const { id: _id, ...rest } = roundTripped ?? {};
+
+    return { markdown, body, rest, id: roundTripped?.id };
+  };
+
+  it('round-trips a caption-less embed through the bare URL line', async () => {
+    const { markdown, rest, id } = await roundTrip({ url: X_URL });
+    expect(markdown.trim()).toBe(X_URL);
+    expect(id).toMatch(/^[0-9a-f]{24}$/);
+    expect(rest).toEqual({ blockType: 'x-embed', url: X_URL });
+  });
+
+  it('round-trips a captioned embed through the [caption](url) line', async () => {
+    const { markdown, rest } = await roundTrip({ url: X_URL, caption: 'VJ' });
+    expect(markdown.trim()).toBe(`[VJ](${X_URL})`);
+    expect(rest).toEqual({ blockType: 'x-embed', url: X_URL, caption: 'VJ' });
+  });
+
+  it('round-trips a caption containing ] (escaped on export, restored by the transform)', async () => {
+    const { markdown, rest } = await roundTrip({ url: X_URL, caption: 'a ] b' });
+    expect(markdown.trim()).toBe(`[a \\] b](${X_URL})`);
+    expect(rest).toEqual({ blockType: 'x-embed', url: X_URL, caption: 'a ] b' });
+  });
+
+  // 既知の限界(youtube-embed と同じ lexical link node の制約): [ を含む caption は
+  // \[ にエスケープして書き出すが、re-import では link にならず段落のまま残る(実測)。
+  it('a caption containing [ ] is exported escaped but re-imports as a plain paragraph (known lexical limitation)', async () => {
+    const { markdown, body } = await roundTrip({ url: X_URL, caption: 'a [b] c' });
+    expect(markdown.trim()).toBe(`[a \\[b\\] c](${X_URL})`);
+    expect(body.root.children).toEqual([expect.objectContaining({ type: 'paragraph' })]);
+  });
+
+  it('round-trips a URL with a query string as written', async () => {
+    const url = `${X_URL}?s=20`;
+    const { markdown, rest } = await roundTrip({ url });
+    expect(markdown.trim()).toBe(url);
+    expect(rest).toEqual({ blockType: 'x-embed', url });
+  });
+
+  it('round-trips a twitter.com URL as written', async () => {
+    const url = 'https://twitter.com/naporitan/status/1234567890123456789';
+    const { rest } = await roundTrip({ url });
+    expect(rest).toEqual({ blockType: 'x-embed', url });
+  });
+
+  it('exports a caption-less emphasis-prone URL as https://x.com/i/status/<ID> and re-imports it as an x-embed block', async () => {
+    const { markdown, rest } = await roundTrip({ url: 'https://x.com/_a_/status/1' });
+    expect(markdown.trim()).toBe('https://x.com/i/status/1');
+    expect(rest).toEqual({ blockType: 'x-embed', url: 'https://x.com/i/status/1' });
+  });
+
+  it('exports an emphasis-prone query (?t=_x_) caption-less URL canonically (the query is dropped)', async () => {
+    const { markdown, rest } = await roundTrip({ url: 'https://x.com/naporitan/status/1?t=_x_' });
+    expect(markdown.trim()).toBe('https://x.com/i/status/1');
+    expect(rest).toEqual({ blockType: 'x-embed', url: 'https://x.com/i/status/1' });
+  });
+
+  it('keeps an inline X link inside a sentence as a normal link paragraph', async () => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const body = codec.toLexical(`前文 [ポスト](${X_URL}) 後文`);
+    expect(body.root.children).toEqual([
+      expect.objectContaining({
+        type: 'paragraph',
+        children: [
+          expect.objectContaining({ type: 'text', text: '前文 ' }),
+          expect.objectContaining({ type: 'link', fields: expect.objectContaining({ url: X_URL }), children: [expect.objectContaining({ text: 'ポスト' })] }),
+          expect.objectContaining({ type: 'text', text: ' 後文' }),
+        ],
+      }),
+    ]);
+  });
+
+  it('embeds youtube and x links side by side in one body', async () => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const body = codec.toLexical(['intro', '', URL_HTTPS, '', X_URL, '', 'outro'].join('\n'));
+    expect(body.root.children).toEqual([
+      expect.objectContaining({ type: 'paragraph' }),
+      expect.objectContaining({ type: 'block', fields: expect.objectContaining({ blockType: 'youtube-embed', url: URL_HTTPS }) }),
+      expect.objectContaining({ type: 'block', fields: expect.objectContaining({ blockType: 'x-embed', url: X_URL }) }),
+      expect.objectContaining({ type: 'paragraph' }),
+    ]);
+  });
+});
+
 const HEADER_TABLE = ['| A | B |', '| --- | --- |', '| 1 | 2 |'].join('\n');
 
 type SerializedCellLike = { type: string; headerState: number };
