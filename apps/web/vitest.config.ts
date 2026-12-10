@@ -99,6 +99,10 @@ export default defineConfig({
       },
       './vitest.astro.config.ts',
       {
+        // Worker tests reach src/ modules that use the tsconfig aliases (@lib / @utils).
+        resolve: {
+          tsconfigPaths: true,
+        },
         plugins: [
           cloudflareTest({
             wrangler: { configPath: './wrangler.toml', environment: 'test' },

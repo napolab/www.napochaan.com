@@ -1,0 +1,27 @@
+{
+  "__typename": "Tweet",
+  "id_str": "1585341984679469056",
+  "lang": "en",
+  "text": "Entering Twitter HQ – let that sink in! https://t.co/D68z4K2wq7",
+  "display_text_range": [0, 39],
+  "entities": {
+    "media": [
+      {
+        "indices": [40, 63],
+        "display_url": "pic.x.com/D68z4K2wq7",
+        "url": "https://t.co/D68z4K2wq7"
+      }
+    ]
+  },
+  "mediaDetails": [
+    {
+      "type": "video",
+      "indices": [40, 63],
+      "original_info": {
+        "width": 1920,
+        "height": 1080
+      }
+    }
+  ],
+  "isEdited": false
+}

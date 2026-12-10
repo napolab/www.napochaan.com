@@ -1,0 +1,40 @@
+{
+  "__typename": "Tweet",
+  "id_str": "2121076974047371649",
+  "lang": "en",
+  "text": "💿full lineup💿\n\n⛓️２６．１１．２１．ｓａｔ⛓️\n\nGOLD DISC\n\n【DAY】\n\nZepp Shinjuku , namco TOKYO , KABUKICHO TOWER STAGE\n\n【NIGHT】\n\nZEROTOKYO\n\nDAY : OPEN 2PM CLOSE 9PM\nNIGHT : OPEN 11PM CLOSE AM4:30\n\n🎟️TICKET🎟️\nhttps://t.co/xaPo7O8G2t　\n\n#GOLDDISC https://t.co/Z73qn18Q2B",
+  "display_text_range": [0, 231],
+  "entities": {
+    "urls": [
+      {
+        "indices": [192, 215],
+        "display_url": "zerotokyo.zaiko.io/e/gold-disc-11…",
+        "url": "https://t.co/xaPo7O8G2t"
+      }
+    ],
+    "media": [
+      {
+        "indices": [228, 251],
+        "display_url": "pic.x.com/Z73qn18Q2B",
+        "url": "https://t.co/Z73qn18Q2B"
+      }
+    ],
+    "hashtags": [
+      {
+        "indices": [218, 227],
+        "text": "GOLDDISC"
+      }
+    ]
+  },
+  "mediaDetails": [
+    {
+      "type": "photo",
+      "indices": [228, 251],
+      "original_info": {
+        "width": 1638,
+        "height": 2048
+      }
+    }
+  ],
+  "isEdited": false
+}

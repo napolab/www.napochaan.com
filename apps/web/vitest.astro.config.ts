@@ -11,6 +11,8 @@ export default getViteConfig(
       environment: 'node',
       // `*.astro.test.ts` next to an `.astro` component anywhere under src/.
       include: ['src/layouts/**/*.test.ts', 'src/pages/**/*.test.ts', 'src/**/*.astro.test.ts'],
+      // Keeps X post embeds off the network (see the file).
+      setupFiles: ['./src/test-utils/astro-setup.ts'],
     },
   },
   // `output: 'server'`: with src/actions present, Astro refuses a config that has no

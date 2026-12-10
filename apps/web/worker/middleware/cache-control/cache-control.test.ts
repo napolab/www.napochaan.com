@@ -5,6 +5,7 @@ import { PAGE_CACHE_POLICIES } from '../../../src/utils/cache-control';
 import { cacheControlHeaders, hasUpstreamCacheControl, isOK, isPageCacheable, isShareable, resolveCacheControl, setsCookie } from './index';
 import { MEDIA_POLICY } from './policies';
 
+import type { RenderFreshnessVariables } from '../../../src/lib/render-freshness';
 import type { CMSHealthVariables } from '../../lib/cms-health';
 
 // What Next.js emits for a `force-dynamic` page (next/dist/server/lib/cache-control.js).
@@ -106,11 +107,12 @@ describe('response predicates', () => {
 });
 
 describe('cacheControlHeaders', () => {
-  const build = (upstream: () => Response, cmsDegraded?: boolean) =>
-    new Hono<{ Variables: CMSHealthVariables }>()
+  const build = (upstream: () => Response, cmsDegraded?: boolean, renderShortLived?: boolean) =>
+    new Hono<{ Variables: CMSHealthVariables & RenderFreshnessVariables }>()
       .use('*', cacheControlHeaders())
       .use('*', async (c, next) => {
         if (cmsDegraded !== undefined) c.set('cmsDegraded', cmsDegraded);
+        if (renderShortLived !== undefined) c.set('renderShortLived', renderShortLived);
         await next();
       })
       .get('*', () => upstream())
@@ -120,6 +122,35 @@ describe('cacheControlHeaders', () => {
   it.each(['/blog/a', '/', '/blog/rss.xml'])('forces no-store on %s when the CMS was degraded', async (path) => {
     const app = build(() => new Response('html', { headers: { 'Cache-Control': NEXT_DYNAMIC_POLICY } }), true);
     const res = await app.request(path);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  // A page rendered on a transient failure of optional data (an X embed's syndication
+  // timeout / 429 / 5xx) is good but must heal within the hour, not wait for a purge.
+  it('shortens the cms policy to the time-sensitive one when the render asked for it', async () => {
+    const app = build(() => new Response('html'), false, true);
+    const res = await app.request('/blog/a');
+    expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE_POLICIES.timeSensitive);
+  });
+
+  it('keeps the cms policy when the render did not ask for a short TTL', async () => {
+    const app = build(() => new Response('html'), false, false);
+    const res = await app.request('/blog/a');
+    expect(res.headers.get('Cache-Control')).toBe(PAGE_CACHE_POLICIES.cms);
+  });
+
+  it.each([
+    ['/', PAGE_CACHE_POLICIES.timeSensitive],
+    ['/blog/preview/1', 'no-store'],
+  ])('never lengthens or loosens another policy (%s) when the render asked for a short TTL', async (path, policy) => {
+    const app = build(() => new Response('html'), false, true);
+    const res = await app.request(path);
+    expect(res.headers.get('Cache-Control')).toBe(policy);
+  });
+
+  it('lets a degraded CMS read (no-store) win over a short TTL', async () => {
+    const app = build(() => new Response('html'), true, true);
+    const res = await app.request('/blog/a');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 

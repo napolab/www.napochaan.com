@@ -11,6 +11,7 @@ import { mediaPlugin } from './plugins/media';
 import { timeSensitivePlugin } from './plugins/time-sensitive';
 import { uncacheablePlugin } from './plugins/uncacheable';
 
+import type { RenderFreshnessVariables } from '../../../src/lib/render-freshness';
 import type { CMSHealthVariables } from '../../lib/cms-health';
 import type { Predicate } from '../../lib/predicate';
 import type { CacheDirective } from './types';
@@ -60,10 +61,18 @@ const policyFor = (c: Context, directive: CacheDirective): string | undefined =>
   }
 };
 
+// A render built on a transient failure of optional data (@lib/render-freshness, e.g. an
+// X embed rendered without its reserved height after a syndication timeout / 429 / 5xx)
+// is still a good page, but must not be pinned for a year by the purge-driven `cms`
+// policy: it takes the short `timeSensitive` TTL and heals within the hour. Only the
+// `cms` page policy is shortened; shorter or stricter policies are kept.
+const shortenedForRender = (c: Context<{ Variables: RenderFreshnessVariables }>, policy: string): string =>
+  c.get('renderShortLived') === true && policy === PAGE_CACHE_POLICIES.cms ? PAGE_CACHE_POLICIES.timeSensitive : policy;
+
 // Post-finalization c.header() rebuilds the response, which handles the immutable headers
 // of mounted handler responses and redirects (see weaken-etag.ts).
 export const cacheControlHeaders = () =>
-  createMiddleware<{ Variables: CMSHealthVariables }>(async (c, next) => {
+  createMiddleware<{ Variables: CMSHealthVariables & RenderFreshnessVariables }>(async (c, next) => {
     await next();
 
     // A render whose CMS read threw or got a 5xx must never be stored, whatever its path.
@@ -75,5 +84,5 @@ export const cacheControlHeaders = () =>
     const policy = policyFor(c, resolveCacheControl(new URL(c.req.url).pathname));
     if (policy === undefined) return;
 
-    c.header('Cache-Control', policy);
+    c.header('Cache-Control', shortenedForRender(c, policy));
   });

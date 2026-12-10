@@ -1,11 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import post20 from '@utils/x-embed/reserve/fixtures/20.json';
+import post2126591228733177925 from '@utils/x-embed/reserve/fixtures/2126591228733177925.json';
 
 import ColophonPage from '../colophon.astro';
 import { colophon } from '../../features/colophon/content';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
+import { stubXSyndication } from '../../test-utils/x-syndication';
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
+
+// The RichText demo embeds two X posts; their reserved heights come from fixtures.
+beforeEach(() => {
+  stubXSyndication({ '20': post20, '2126591228733177925': post2126591228733177925 });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const render = async (): Promise<string> => (await renderPage(ColophonPage, '/colophon')).text();
 
@@ -49,6 +62,12 @@ describe('/colophon', () => {
   it.each(NO_ACTION_DEMOS)('wraps the %s demo in the <no-action> element', async (name) => {
     const html = await render();
     expect(stageOf(html, name)).toMatch(/<div class="[^"]+"><no-action class="[^"]+">/);
+  });
+
+  it('reserves the height of both X post demos (text-only and quote + video)', async () => {
+    const stage = stageOf(await render(), 'RichText');
+    expect(stage).toMatch(/<x-embed [^>]*status-id="20" data-reserve style="[^"]*--x-embed-media-ratio: 0"/);
+    expect(stage).toMatch(/<x-embed [^>]*status-id="2126591228733177925" data-reserve style="[^"]*--x-embed-media-ratio: 1"/);
   });
 
   it('ships no NoAction island (the wrapper is a custom element)', async () => {

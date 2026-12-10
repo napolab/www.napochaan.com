@@ -4,17 +4,24 @@
 // in the `<x-embed>` custom element (./element.ts), which lazily loads X's widgets.js
 // near the viewport and mounts the post. The script below is bundled with this
 // component only, so pages without an X post never load the element or widgets.js.
+//
+// `reserve` (resolved at SSR from X's syndication data, ./resolve-reserve) rides on the
+// wrapper as custom properties + the `data-reserve` marker, which the target box reads
+// to reserve this post's height (./styles.css). It stays off the React XEmbed markup so
+// the `.astro` twin keeps rendering exactly the React original inside the wrapper.
 import { XEmbed } from './index';
+import { xEmbedReserveStyleOf } from './reserve-style';
 import * as styles from './styles.css';
 
 import type { XEmbedProps } from './index';
+import type { XEmbedReserve } from '@utils/x-embed/reserve';
 
-type Props = XEmbedProps;
+type Props = XEmbedProps & { reserve?: XEmbedReserve | undefined };
 
-const { url, caption, post } = Astro.props;
+const { url, caption, post, reserve } = Astro.props;
 ---
 
-<x-embed class={styles.element} status-id={post.statusID}><XEmbed url={url} caption={caption} post={post} /></x-embed><script>
+<x-embed class={styles.element} status-id={post.statusID} data-reserve={reserve === undefined ? undefined : ''} style={reserve === undefined ? undefined : xEmbedReserveStyleOf(reserve)}><XEmbed url={url} caption={caption} post={post} /></x-embed><script>
   import { defineXEmbedElement } from './element';
 
   defineXEmbedElement();

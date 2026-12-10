@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import post1585341984679469056 from '@utils/x-embed/reserve/fixtures/1585341984679469056.json';
+import post20 from '@utils/x-embed/reserve/fixtures/20.json';
+import post2126591228733177925 from '@utils/x-embed/reserve/fixtures/2126591228733177925.json';
 
 import { richTextSample } from '../../features/colophon/demos/rich-text-sample';
 import { renderComponent } from '../../test-utils/astro-container';
 import { renderReactMarkup, stripIslands } from '../../test-utils/island-parity';
+import { stubXSyndication } from '../../test-utils/x-syndication';
 import { RichText as RichTextReact } from './index';
 import RichText from './rich-text.astro';
 
@@ -22,7 +27,18 @@ const topLevelTags = (html: string): string[] => {
   return [...inner.matchAll(/<(h[1-6]|p|figure|div)\b/g)].map((match) => match[1] ?? '');
 };
 
+const xEmbed = (id: string, url: string) => ({ type: 'block', fields: { id, blockType: 'x-embed', url }, format: '', version: 2 });
+
 describe('rich-text.astro', () => {
+  beforeEach(() => {
+    stubXSyndication({ '20': post20, '2126591228733177925': post2126591228733177925, '1585341984679469056': post1585341984679469056 });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('renders paragraphs server-only (no islands)', async () => {
     const html = await render([paragraph('first'), paragraph('second')]);
     expect(html).toContain('first');
@@ -62,12 +78,40 @@ describe('rich-text.astro', () => {
     expect(html).not.toContain('<astro-island');
     expect(html.match(/<x-embed /g)).toHaveLength(1);
     // The element sits between the paragraphs as a container child, not inside one.
-    expect(html).toMatch(/<\/p><x-embed class="[^"]+" status-id="20"><figure class="[^"]+"><div class="[^"]+" data-x-embed-target(="")?><a [^>]*href="https:\/\/x\.com\/jack\/status\/20"/);
+    expect(html).toMatch(/<\/p><x-embed class="[^"]+" status-id="20"[^>]*><figure class="[^"]+"><div class="[^"]+" data-x-embed-target(="")?><a [^>]*href="https:\/\/x\.com\/jack\/status\/20"/);
     expect(html).toMatch(/<a [^>]*target="_blank"[^>]*>/);
     expect(html).toMatch(/<a [^>]*data-x-embed-fallback[^>]*>/);
     expect(html).toContain('@jack のポストを X で見る');
     expect(html).toContain('>first post</figcaption></figure></x-embed>');
     expect(html).toContain('converters/x-embed/x-embed.astro?astro&type=script');
+  });
+
+  // The reserved height rides on the <x-embed> wrapper (not the React XEmbed markup).
+  it('reserves the post height on <x-embed> from its syndication data', async () => {
+    const html = await render([xEmbed('a', 'https://x.com/elonmusk/status/1585341984679469056')]);
+    expect(html).toMatch(
+      /<x-embed class="[^"]+" status-id="1585341984679469056" data-reserve style="--x-embed-fixed-phone: \d+px; --x-embed-fixed-narrow: \d+px; --x-embed-fixed-mid: \d+px; --x-embed-fixed-wide: \d+px; --x-embed-media-ratio: 0\.5625"><figure /,
+    );
+  });
+
+  it('renders without a reserve (default 16rem) when the lookup fails, and warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const html = await render([xEmbed('a', 'https://x.com/someone/status/12345')]);
+    expect(html).toMatch(/<x-embed class="[^"]+" status-id="12345"><figure /);
+    // (The target's atomic class names mention the marker; the wrapper carries neither.)
+    expect(html).not.toMatch(/<x-embed [^>]*data-reserve/);
+    expect(html).not.toContain('style="--x-embed-');
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('looks every X embed up in parallel', async () => {
+    const pending: Array<() => void> = [];
+    const fetchMock = vi.fn<typeof fetch>(async () => new Promise<Response>((resolve) => pending.push(() => resolve(Response.json(post20)))));
+    vi.stubGlobal('fetch', fetchMock);
+    const rendering = render([xEmbed('a', 'https://x.com/jack/status/20'), paragraph('between'), xEmbed('b', 'https://x.com/jack/status/20')]);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    for (const resolve of pending) resolve();
+    expect((await rendering).match(/ data-reserve style="/g)).toHaveLength(2);
   });
 
   it('drops an X embed whose URL cannot be parsed', async () => {

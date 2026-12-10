@@ -10,9 +10,10 @@ import { varyAccept } from './middleware/vary-accept';
 import { weakenETag } from './middleware/weaken-etag';
 import { cursorRoutes } from './routes/cursors';
 
+import type { RenderFreshnessVariables } from '../src/lib/render-freshness';
 import type { CMSHealthVariables } from './lib/cms-health';
 
-type HonoEnv = { Bindings: Cloudflare.Env; Variables: CMSHealthVariables };
+type HonoEnv = { Bindings: Cloudflare.Env; Variables: CMSHealthVariables & RenderFreshnessVariables };
 
 export type MountedFetch = (request: Request, ...args: unknown[]) => Promise<Response>;
 

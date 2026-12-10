@@ -59,11 +59,11 @@ const makeYouTube = (url: string, caption: string) => ({
 // Server-side it renders a fallback link card; on the page the <x-embed> element
 // lazily loads X's widgets.js and mounts the post (the colophon's <no-action> wrapper
 // keeps the fallback link from navigating).
-const makeXEmbed = (url: string, caption: string) => ({
+const makeXEmbed = (id: string, url: string, caption: string) => ({
   type: 'block',
   format: '',
   version: 2,
-  fields: { id: 'demo-x', blockType: 'x-embed', url, caption },
+  fields: { id, blockType: 'x-embed', url, caption },
 });
 
 // A single image upload node shaped like Payload returns it, exercising the
@@ -192,7 +192,10 @@ const raw: unknown = {
       },
       makeCode('typescript', skylineSnippet),
       makeYouTube('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'YouTube embed / demo'),
-      makeXEmbed('https://x.com/jack/status/20', 'X post embed / demo'),
+      makeXEmbed('demo-x', 'https://x.com/jack/status/20', 'X post embed / demo'),
+      // A quote post whose quoted post carries a 9:16 video: the tall case the per-post
+      // reserved height (SSR, from X's syndication data) exists for.
+      makeXEmbed('demo-x-media', 'https://x.com/naporin24690/status/2126591228733177925', 'X post embed / quote + video'),
       makeUpload(vrchatGlitch, 'VRChat アバター glitch', 'single / 2024'),
       {
         type: 'block',
