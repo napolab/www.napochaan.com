@@ -1,0 +1,9 @@
+{
+  "__typename": "Tweet",
+  "id_str": "2125144092552433679",
+  "lang": "ja",
+  "text": "VJ は入力なんでもおｋ(自前の PC だから)で出力形式が色だからもっと遊べるはず\n\n映像じゃなくて色の集合としてとらえたときに見えるものがあるのではないか",
+  "display_text_range": [0, 79],
+  "entities": {},
+  "isEdited": false
+}

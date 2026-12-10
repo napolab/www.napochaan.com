@@ -1,0 +1,61 @@
+{
+  "__typename": "Tweet",
+  "id_str": "2125922051739533660",
+  "lang": "ja",
+  "text": "画像から LLM が mapping のひな型を作ってくれるので plugin を入れていれば共有もできるし、演出も何個か考えてくれて便利～\n\nclaude design と併用すると結構よいです⭕ https://t.co/i1fFLz9yyB",
+  "display_text_range": [0, 99],
+  "entities": {
+    "media": [
+      {
+        "display_url": "pic.x.com/i1fFLz9yyB",
+        "indices": [100, 123],
+        "url": "https://t.co/i1fFLz9yyB"
+      }
+    ]
+  },
+  "mediaDetails": [
+    {
+      "type": "photo",
+      "indices": [100, 123],
+      "original_info": {
+        "width": 2000,
+        "height": 1312
+      }
+    },
+    {
+      "type": "video",
+      "indices": [100, 123],
+      "original_info": {
+        "width": 1920,
+        "height": 674
+      }
+    }
+  ],
+  "isEdited": false,
+  "quoted_tweet": {
+    "id_str": "2120094122216214538",
+    "lang": "ja",
+    "text": "映像を立体物の形に合わせて貼れる OBS Studio のプラグイン「Surface Mapper」を開発しました！\n四隅を動かすだけ。円や多角形の切り抜き・穴あけもできます\nブラウザで試せるデモもあるので気軽に触ってみてください！\n（OBS 公式とは関係のない、個人制作の非公式プラグインです） https://t.co/3sBQHFl3yB",
+    "display_text_range": [0, 148],
+    "entities": {
+      "media": [
+        {
+          "display_url": "pic.x.com/3sBQHFl3yB",
+          "indices": [149, 172],
+          "url": "https://t.co/3sBQHFl3yB"
+        }
+      ]
+    },
+    "mediaDetails": [
+      {
+        "type": "video",
+        "indices": [149, 172],
+        "original_info": {
+          "width": 1280,
+          "height": 720
+        }
+      }
+    ],
+    "isEdited": false
+  }
+}

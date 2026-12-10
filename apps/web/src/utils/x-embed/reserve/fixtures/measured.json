@@ -1,13 +1,15 @@
 {
-  "note": "Height in px of a display:grid box holding twttr.widgets.createTweet(id, box, {dnt:true, conversation:'none', lang:'ja', align:'center', theme:'light'}) -- includes the widget wrapper's 10px top + 10px bottom margins (they do not collapse in a grid). Measured on napochaan.com/colophon in Chrome, 2026-12-10, after 15s+ settle. Key = box width. Widths 250-290 added 2026-12-10 (phone article columns measure 252-311px).",
+  "note": "Height in px of a display:grid box holding twttr.widgets.createTweet(id, box, {dnt:true, conversation:'none', lang:'ja', align:'center', theme:'light'}) -- includes the widget wrapper's 10px top + 10px bottom margins (they do not collapse in a grid). Measured on napochaan.com/colophon in Chrome, 2026-12-10, after 15s+ settle. Key = box width. Widths 250-290 added 2026-12-10 (phone article columns measure 252-311px). 2126591228733177925 re-measured and 2125922051739533660 (2-item media grid + quoted 16:9 video) / 2125144092552433679 added 2026-12-10.",
   "widths": [250, 265, 280, 290, 300, 330, 345, 360, 400, 450, 500, 550],
   "heights": {
     "20": [229, 229, 229, 229, 229, 229, 229, 245, 245, 245, 245, 245],
     "2121076974047371649": [895, 891, 887, 897, 907, 937, 952, 1089, 1129, 1179, 1229, 1279],
     "440322224407314432": [383, 392, 400, 406, 412, 428, 437, 465, 488, 516, 544, 548],
-    "2126591228733177925": [591, 606, 602, 612, 623, 634, 649, 713, 753, 779, 829, 879],
+    "2126591228733177925": [591, 606, 602, 612, 622, 633, 648, 712, 752, 778, 828, 878],
     "896523232098078720": [444, 454, 464, 451, 458, 478, 488, 547, 550, 583, 616, 626],
     "2126576652855759031": [458, 473, 488, 498, 508, 538, 553, 583, 623, 673, 723, 773],
-    "1585341984679469056": [383, 392, 381, 387, 393, 409, 418, 441, 464, 492, 520, 548]
+    "1585341984679469056": [383, 392, 381, 387, 393, 409, 418, 441, 464, 492, 520, 548],
+    "2125922051739533660": [916, 876, 893, 885, 896, 892, 909, 1023, 1068, 1057, 1053, 1109],
+    "2125144092552433679": [345, 345, 345, 326, 307, 307, 307, 389, 365, 341, 341, 341]
   }
 }
