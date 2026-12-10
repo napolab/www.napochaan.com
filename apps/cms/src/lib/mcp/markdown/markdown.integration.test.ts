@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { blogEditorFeatures } from '../../payload/editor-features';
 
-import { createMarkdownCodec } from '.';
+import { createMarkdownCodec, validateBlockFences } from '.';
 
 import type { SanitizedServerEditorConfig } from '@payloadcms/richtext-lexical';
 import type { Blog } from '@payload-types';
@@ -172,6 +172,58 @@ describe('markdown codec round-trip for x-embed (real editorConfig)', () => {
       expect.objectContaining({ type: 'block', fields: expect.objectContaining({ blockType: 'x-embed', url: X_URL }) }),
       expect.objectContaining({ type: 'paragraph' }),
     ]);
+  });
+});
+
+// 素の URL 行が lexical の italic/bold transformer に分割される問題(実測)への対処:
+//   - export: 対になる _ / * を含む URL は \\_ / \\* にエスケープして書き出し、
+//     importer が文字どおりに戻すので URL は 1 文字も失われずに往復する。
+//   - write: エスケープされていない分割されうる単独行は validateBlockFences が拒否する。
+describe('youtube-embed URLs containing emphasis delimiters (real editorConfig)', () => {
+  const roundTrip = async (url: string) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const markdown = codec.toMarkdown(bodyWithBlock({ blockType: 'youtube-embed', id: 'seed-id', url }));
+    const fields = blockFieldsOf(codec.toLexical(markdown));
+
+    return { markdown: markdown.trim(), fields };
+  };
+
+  it.each([
+    ['https://youtu.be/_abcdefghi_', 'https://youtu.be/\\_abcdefghi\\_'],
+    ['https://youtu.be/__abcdefgh_', 'https://youtu.be/\\_\\_abcdefgh\\_'],
+    ['https://www.youtube.com/watch?v=_abcdefghi_', 'https://www.youtube.com/watch?v=\\_abcdefghi\\_'],
+    [`${URL_HTTPS}&t=_x_`, `${URL_HTTPS}&t=\\_x\\_`],
+    [`${URL_HTTPS}&t=*x*`, `${URL_HTTPS}&t=\\*x\\*`],
+  ])('exports %j escaped and re-imports the exact URL', async (url, escaped) => {
+    const { markdown, fields } = await roundTrip(url);
+    expect(markdown).toBe(escaped);
+    expect(fields).toEqual(expect.objectContaining({ blockType: 'youtube-embed', url }));
+    expect(validateBlockFences(markdown)).toEqual([]);
+  });
+
+  // soundness matrix: 素の単独行 URL は「write 側で拒否される」か「書いたとおりの url で
+  // block になる」かのどちらか。どちらでもない(黙って壊れる)形があってはならない。
+  it.each([
+    'https://youtu.be/_abcdefghi_',
+    'https://youtu.be/_abcdefghij',
+    'https://youtu.be/abcdefghij_',
+    'https://youtu.be/ab_cdefghij',
+    'https://youtu.be/a_b_cdefghi',
+    'https://youtu.be/__abcdefgh_',
+    'https://youtu.be/_abc_defghi',
+    'https://www.youtube.com/watch?v=_abcdefghi_',
+    'https://www.youtube.com/watch?v=_abcdefghi_&x=1',
+    `${URL_HTTPS}&t=_x_`,
+    `${URL_HTTPS}&t=*x*`,
+    `${URL_HTTPS}&t=a*b*c`,
+    `${URL_HTTPS}&si=_ab_cd`,
+    `${URL_HTTPS}&si=ab-_cd`,
+  ])('a bare %j line is either rejected on write or embedded verbatim', async (url) => {
+    const codec = createMarkdownCodec<Blog['body']>(await buildEditorConfig());
+    const rejected = validateBlockFences(url).length > 0;
+    const fields = blockFieldsOf(codec.toLexical(url));
+    const embeddedVerbatim = fields?.blockType === 'youtube-embed' && fields.url === url;
+    expect(rejected || embeddedVerbatim).toBe(true);
   });
 });
 
