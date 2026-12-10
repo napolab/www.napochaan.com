@@ -60,6 +60,26 @@
   line-gap-override: 0%;
 }
 
+/*
+ * Vertical-metric-matched fallback for the detail-page title face (Zen Kaku Gothic New
+ * 500, self-hosted subsets, swapped in asynchronously; token titleJP). It has the same
+ * vertical metrics as M PLUS 1 (ascent 1.160 / descent 0.288, line gap 0), while the OS
+ * Japanese gothic (Hiragino ≈ 0.88 / 0.12) puts a much shorter content area in the same
+ * line box: in the 51px h1 the text sat 12px lower and jumped up on swap (layout shift
+ * 0.0008, H1 265 → 253). Overriding the local gothic's ascent / descent to 116% / 28.8%
+ * gives it Zen Kaku's content area (line rects 253 / 74, 314 / 74 measured, identical).
+ * No size-adjust: Japanese is 1em full-width in both faces. Latin runs in a title can
+ * still advance a little differently before the swap (558 vs 579px on the first line
+ * of the measured title, no re-wrap observed).
+ */
+@font-face {
+  font-family: 'Zen Kaku Gothic New Fallback';
+  src: local('HiraginoSans-W5'), local('Hiragino Sans W5'), local('YuGothic-Medium'), local('Yu Gothic Medium'), local('NotoSansCJKjp-Medium'), local('Noto Sans CJK JP Medium');
+  ascent-override: 116%;
+  descent-override: 28.8%;
+  line-gap-override: 0%;
+}
+
 @font-face {
   font-family: 'digibop Fallback';
   src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Arimo');

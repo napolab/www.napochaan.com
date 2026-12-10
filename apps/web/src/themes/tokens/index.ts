@@ -164,7 +164,10 @@ export const tokens = defineTokens({
     // detail titles (works / news / blog). Only weight 500 is loaded (see
     // themes/font-faces.css); TITLE_JP_VAR is the shared CSS variable name, kept in
     // sync with the declaration in themes/fonts.css (see themes/font-vars.ts).
-    titleJP: { value: `var(${TITLE_JP_VAR}), sans-serif` },
+    // "Zen Kaku Gothic New Fallback" is the local Japanese gothic with Zen Kaku's
+    // ascent / descent (see global.css @font-face), so the title's text does not move
+    // inside its line box when the web font swaps in.
+    titleJP: { value: `var(${TITLE_JP_VAR}), "Zen Kaku Gothic New Fallback", sans-serif` },
   },
 
   zIndex: {
