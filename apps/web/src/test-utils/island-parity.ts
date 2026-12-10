@@ -22,6 +22,7 @@ export const CLIENT_LEAF_ELEMENTS = [
   'share-bar',
   'sys-bar',
   'typewriter-text',
+  'title-font-swap',
   'typography-band',
   'x-embed',
 ] as const;

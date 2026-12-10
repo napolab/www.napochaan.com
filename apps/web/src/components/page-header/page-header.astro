@@ -1,7 +1,10 @@
 ---
 // `.astro` twin of the PageHeader Server Component (markup mirrors ./index.tsx). No
 // island: the lead's TypewriterText is the `<typewriter-text>` element, breadcrumbs and
-// the ScrambleText lead are `<scramble-text>` elements.
+// the ScrambleText lead are `<scramble-text>` elements. A tight title is wrapped in the
+// `<title-font-swap>` element (./title-font-swap/element.ts), which switches it to Zen
+// Kaku Gothic New in one step once every face it needs has loaded; the wrapper is
+// display: contents, and the h1 inside matches the React markup.
 import Breadcrumbs from '@components/breadcrumbs/breadcrumbs.astro';
 import ScrambleText from '@components/scramble-text/scramble-text.astro';
 import { SystemAnnotation } from '@components/system-annotation';
@@ -25,7 +28,13 @@ const { title, breadcrumbs, kicker, lead, leadReveal = 'typewriter', annotation,
 <header class={styles.root}>
   <Breadcrumbs items={breadcrumbs} />
   {kicker !== undefined && <p class={styles.kicker}>{kicker}</p>}
-  <h1 class={styles.title} data-tracking={titleTracking}>{title}</h1>
+  {
+    titleTracking === 'tight' ? (
+      <title-font-swap class={styles.titleFontSwap}><h1 class={styles.title} data-tracking={titleTracking}>{title}</h1></title-font-swap>
+    ) : (
+      <h1 class={styles.title} data-tracking={titleTracking}>{title}</h1>
+    )
+  }
   {
     lead !== undefined && (
       <p class={styles.lead}>
@@ -47,3 +56,9 @@ const { title, breadcrumbs, kicker, lead, leadReveal = 'typewriter', annotation,
     )
   }
 </header>
+
+<script>
+  import { defineTitleFontSwapElement } from './title-font-swap/element';
+
+  defineTitleFontSwapElement();
+</script>

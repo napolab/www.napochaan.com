@@ -58,6 +58,7 @@ const elementModules = [
   path.join(SRC, 'features/colophon/demos/cursor-presence-demo-element.ts'),
   path.join(SRC, 'components/rich-text/converters/heading/copy-hash-button/element.ts'),
   path.join(SRC, 'components/rich-text/converters/x-embed/element.ts'),
+  path.join(SRC, 'components/page-header/title-font-swap/element.ts'),
 ].map((file) => ({ module: path.relative(SRC, file), file }));
 
 describe('custom element import graphs', () => {

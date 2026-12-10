@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { TITLE_JP_VAR } from './font-vars';
+import { TITLE_JP_FAMILY, TITLE_JP_VAR } from './font-vars';
 import { tokens } from './tokens';
 
 // The font CSS variables are declared in fonts.css (plain CSS, which cannot import
@@ -21,6 +21,17 @@ describe('font CSS variables stay in sync with fonts.css', () => {
     if (match === null) throw new Error('could not find the Zen Kaku Gothic New variable declaration in fonts.css');
     const [, declared] = match;
     expect(declared).toBe(TITLE_JP_VAR);
+  });
+
+  // The title's font swap (components/page-header/title-font-swap) asks
+  // document.fonts for this family by name.
+  it('fonts.css points TITLE_JP_VAR at TITLE_JP_FAMILY', () => {
+    expect(fontsCSS).toContain(`${TITLE_JP_VAR}: '${TITLE_JP_FAMILY}';`);
+  });
+
+  it('builds the titleJP stack from the fallback-only stack', () => {
+    expect(tokens.fonts.titleJP.value).toBe(`var(${TITLE_JP_VAR}), ${tokens.fonts.titleJPFallback.value}`);
+    expect(tokens.fonts.titleJPFallback.value).toBe('"Zen Kaku Gothic New Fallback", sans-serif');
   });
 
   it('fonts.css declares the body font variable the tokens read', () => {
