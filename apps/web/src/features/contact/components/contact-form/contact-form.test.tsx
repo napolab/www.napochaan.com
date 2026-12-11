@@ -22,7 +22,12 @@ vi.mock('@marsidev/react-turnstile', () => ({
 
 const submitContact = vi.mocked(actions.submitContact);
 
+const engageForm = async () => {
+  await page.getByLabelText('name / お名前').click();
+};
+
 const solveTurnstile = async () => {
+  await engageForm();
   await page.getByRole('button', { name: 'mock-verify' }).click();
 };
 
@@ -62,6 +67,27 @@ describe('ContactForm', () => {
   it('renders the email field with type email', async () => {
     render(<ContactForm turnstileSiteKey="test-site-key" />);
     await expect.element(page.getByLabelText('email / 返信先')).toHaveAttribute('type', 'email');
+  });
+
+  it('does not mount Turnstile before the first interaction', async () => {
+    render(<ContactForm turnstileSiteKey="test-site-key" />);
+    await expect.element(page.getByLabelText('name / お名前')).toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'mock-verify' })).not.toBeInTheDocument();
+  });
+
+  it('mounts Turnstile on the first interaction with the form', async () => {
+    render(<ContactForm turnstileSiteKey="test-site-key" />);
+    await engageForm();
+    await expect.element(page.getByRole('button', { name: 'mock-verify' })).toBeInTheDocument();
+  });
+
+  it('keeps submit disabled (and never submits) before Turnstile has produced a token', async () => {
+    render(<ContactForm turnstileSiteKey="test-site-key" />);
+    const submit = page.getByRole('button', { name: '送信 →' });
+    await expect.element(submit).toBeDisabled();
+    await page.getByLabelText('message / 本文').fill('これはテスト用の本文です。');
+    await expect.element(submit).toBeDisabled();
+    expect(submitContact).not.toHaveBeenCalled();
   });
 
   it('keeps submit disabled until the Turnstile challenge is solved', async () => {
