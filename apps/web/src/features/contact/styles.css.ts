@@ -28,3 +28,17 @@ export const directCell = css({
   flexDirection: 'column',
   gap: 'element',
 });
+
+// Short reassurance above the form; quiet mono copy, no box.
+export const reassure = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 'inline',
+});
+
+export const reassureLine = css({
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  color: 'fg.muted',
+  margin: '0',
+});

@@ -40,3 +40,42 @@ export const success = css({
   borderLeftStyle: 'solid',
   borderLeftColor: 'accent.border',
 });
+
+// Topic chooser: a radio group drawn as hairline chips. Not submitted (no `name`), it only
+// tunes the message placeholder.
+export const topics = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 'inline',
+});
+
+export const topicsLabel = css({
+  fontFamily: 'mono',
+  fontVariationSettings: '"wght" 600',
+  fontSize: 'sm',
+  color: 'fg.muted',
+});
+
+export const topicList = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 'inline',
+});
+
+export const topic = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  minH: 'targetComfortable',
+  px: '3',
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  color: 'fg.default',
+  borderWidth: 'hairline',
+  borderStyle: 'solid',
+  borderColor: 'border.default',
+  borderRadius: 'none',
+  cursor: 'pointer',
+  _hover: { borderColor: 'fg.default' },
+  _focusVisible: { layerStyle: 'focusRing' },
+  '&[data-selected]': { borderColor: 'accent.solid', bg: 'accent.solid', color: 'fg.onSolid' },
+});

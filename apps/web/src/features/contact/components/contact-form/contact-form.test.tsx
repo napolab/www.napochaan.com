@@ -136,6 +136,29 @@ describe('ContactForm', () => {
   });
 });
 
+describe('ContactForm topic chooser', () => {
+  it('offers the three topics as radios, none selected by default', async () => {
+    await render(<ContactForm turnstileSiteKey="test" />);
+    await expect.element(page.getByRole('radio', { name: 'Web 開発・HP 制作' })).not.toBeChecked();
+    await expect.element(page.getByRole('radio', { name: 'DJ・VJ ブッキング' })).toBeInTheDocument();
+    await expect.element(page.getByRole('radio', { name: 'その他のご相談' })).toBeInTheDocument();
+  });
+
+  it('switches the message placeholder when a topic is chosen', async () => {
+    await render(<ContactForm turnstileSiteKey="test" />);
+    await page.getByText('DJ・VJ ブッキング').click();
+    await expect.element(page.getByLabelText('message / 本文')).toHaveAttribute('placeholder', expect.stringContaining('ギャラ感'));
+  });
+
+  it('does not submit the topic', async () => {
+    await render(<ContactForm turnstileSiteKey="test" />);
+    await page.getByText('Web 開発・HP 制作').click();
+    await fillAndSubmit();
+    const [formData] = submitContact.mock.calls[0] ?? [];
+    expect([...(formData as FormData).keys()].sort()).not.toContain('topic');
+  });
+});
+
 describe('ContactForm analytics hook', () => {
   it('names the form for the Zaraz contact_form_start tracker', async () => {
     const { container } = await render(<ContactForm turnstileSiteKey="test" />);
