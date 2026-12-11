@@ -35,7 +35,7 @@ describe('/privacy', () => {
     const html = await render();
     expect(html).toContain('<title>privacy — napochaan</title>');
     expect(html).toContain(
-      '<meta name="description" content="napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics)、Cookie について。"',
+      '<meta name="description" content="napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics・Google アナリティクス)、Cookie とオプトアウトについて。"',
     );
     expect(html).toContain('<link rel="canonical" href="http://localhost:8788/privacy"');
     expect(html).toMatch(/<link rel="alternate" type="text\/markdown"[^>]*href="http:\/\/localhost:8788\/privacy\.md"/);
@@ -69,8 +69,8 @@ describe('/privacy', () => {
     const main = mainOf(await render());
     expect(main).toMatch(/<table[^>]*>\s*<caption[^>]*>サイトを動かすために、次のサービスを使っています。<\/caption>/);
     expect(main.match(/<th[^>]*scope="col"/g)).toHaveLength(3);
-    expect(main.match(/<th[^>]*scope="row"/g)).toHaveLength(4);
-    for (const service of ['Cloudflare Turnstile', 'Resend', 'Discord', 'Cloudflare Web Analytics']) {
+    expect(main.match(/<th[^>]*scope="row"/g)).toHaveLength(5);
+    for (const service of ['Cloudflare Turnstile', 'Resend', 'Discord', 'Cloudflare Web Analytics', 'Google アナリティクス 4(Cloudflare Zaraz 経由)']) {
       expect(main).toContain(`>${service}</th>`);
     }
   });
@@ -87,7 +87,7 @@ describe('/privacy', () => {
 
   it('dates the policy with a machine-readable <time>', async () => {
     const main = mainOf(await render());
-    expect(main).toContain('<time datetime="2026-11-16">2026-11-16</time>');
+    expect(main).toContain('<time datetime="2026-12-11">2026-12-11</time>');
   });
 
   it('carries at least 500 characters of content', async () => {
