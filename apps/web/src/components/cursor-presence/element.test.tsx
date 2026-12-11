@@ -38,6 +38,26 @@ vi.mock('@lib/cursor/lazy-visitor-pointer-app', async () => {
   };
 });
 
+// Gate for @utils/idle-after-load: runs the callback at once by default (the suites
+// below assume a started element); `deferred` holds it until `release()`.
+const { gate } = vi.hoisted(() => ({ gate: { deferred: false, pending: [] as Array<() => void> } }));
+vi.mock('@utils/idle-after-load', () => ({
+  whenIdleAfterLoad: (fn: () => void) => {
+    if (!gate.deferred) {
+      fn();
+      return () => {};
+    }
+    const entry = () => fn();
+    gate.pending.push(entry);
+    return () => {
+      gate.pending.splice(gate.pending.indexOf(entry), 1);
+    };
+  },
+}));
+const release = () => {
+  for (const fn of gate.pending.splice(0)) fn();
+};
+
 // The markup cursor-presence.astro renders.
 const markup = `<${CURSOR_PRESENCE_TAG}><div><canvas aria-hidden="true"></canvas></div></${CURSOR_PRESENCE_TAG}>`;
 
@@ -78,6 +98,8 @@ describe('<cursor-presence>', () => {
     write(PRESENCE_ENABLED_KEY, true);
     localStorage.clear();
     vi.restoreAllMocks();
+    gate.deferred = false;
+    gate.pending.length = 0;
   });
 
   it('registers once (re-running the bundled script is a no-op)', () => {
@@ -120,6 +142,30 @@ describe('<cursor-presence>', () => {
 
     togglePresenceEnabled();
     expect(started()).toBe(2);
+  });
+
+  // The socket handshake must not compete with LCP / TBT: it opens after load + idle.
+  it('opens the socket only once idle-after-load fires', async () => {
+    gate.deferred = true;
+    mount();
+    await settle();
+    expect(latest().started()).toBe(0);
+
+    release();
+    expect(latest().started()).toBe(1);
+  });
+
+  it('opens nothing when opted out or removed before idle-after-load fires', async () => {
+    gate.deferred = true;
+    const { container } = mount();
+    await settle();
+    togglePresenceEnabled();
+    togglePresenceEnabled();
+    container.remove();
+    await settle();
+
+    release();
+    expect(latest().started()).toBe(0);
   });
 
   it('opens nothing while the visitor has opted out', async () => {

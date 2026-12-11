@@ -22,7 +22,8 @@ const captionClassName = variant === 'cover' ? styles.tag : styles.caption;
 
 <figure class={styles.root} data-variant={variant} data-fit={fit} style={figureWidthStyle(fit, width)}>
   {variant === 'cover' && <span class={styles.backdrop} aria-hidden="true" style={backdropStyle(src)} />}
-  <Lightbox client:load pathname={pathname} props={{ src, alt, width, height, triggerClassName: styles.trigger }}>
+  {/* client:idle, not load: the zoom dialog (react-aria Dialog, ~33KB) is only needed after a click, so it stays off the load critical path. */}
+  <Lightbox client:idle pathname={pathname} props={{ src, alt, width, height, triggerClassName: styles.trigger }}>
     <Image src={src} alt={alt} width={width} height={height} sizes={resolveSizes(fit, width, sizes, height)} placeholder="blur" blurDataURL={formatBlurURL(src, { blur: 20 })} className={styles.image} />
   </Lightbox>
   {caption !== undefined && <figcaption class={captionClassName}>{caption}</figcaption>}

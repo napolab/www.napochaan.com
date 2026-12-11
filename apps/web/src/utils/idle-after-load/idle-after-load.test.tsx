@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { whenIdleAfterLoad } from './idle-after-load';
+import { whenIdleAfterLoad } from './index';
 
 const setReadyState = (state: DocumentReadyState) => {
   vi.spyOn(document, 'readyState', 'get').mockReturnValue(state);
