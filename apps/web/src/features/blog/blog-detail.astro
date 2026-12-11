@@ -10,6 +10,7 @@ import RichText from '@components/rich-text/rich-text.astro';
 import ShareBar from '@components/share-bar/share-bar.astro';
 import { absoluteUrl } from '@utils/site-url';
 
+import ContactCta from '../shared/contact-cta.astro';
 import { BlogHero } from './components/blog-hero';
 import BlogNav from './components/blog-nav/blog-nav.astro';
 import Toc from './components/toc/toc.astro';
@@ -45,5 +46,7 @@ const crumbs = [{ href: '/', label: 'home' }, { href: '/blog', label: 'blog' }, 
     }
   </div>
 </div>
+<hr class={styles.divider} />
+<ContactCta />
 <ShareBar url={url} title={post.title} />
 <BlogNav prev={adjacent.prev} next={adjacent.next} />

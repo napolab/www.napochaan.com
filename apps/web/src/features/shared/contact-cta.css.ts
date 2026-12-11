@@ -13,3 +13,11 @@ export const note = css({
   color: 'fg.muted',
   margin: '0',
 });
+
+export const booking = css({
+  flexBasis: 'full',
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  color: 'fg.muted',
+  margin: '0',
+});

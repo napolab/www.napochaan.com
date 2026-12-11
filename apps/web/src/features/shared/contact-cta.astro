@@ -1,11 +1,16 @@
 ---
-// Closing call to action on a work's detail page: a pointer to /contact.
+// Closing call to action on blog / work detail pages: quiet pointers to /contact and to
+// the DJ / VJ booking announcement. `data-link-location="contact_cta"` makes the
+// internal_link_click tracking attribute both links to this region.
 import LinkButton from '@components/button/link-button.astro';
+import { Link } from '@components/link';
 
-import * as s from './styles.css';
+import { BOOKING_NEWS_PATH } from '../news/components/booking-cta/booking';
+import * as s from './contact-cta.css';
 ---
 
-<section class={s.root} aria-labelledby="work-contact-note" data-link-location="work_footer_contact">
-  <p id="work-contact-note" class={s.note}>制作・出演のご相談はこちらから</p>
+<section class={s.root} aria-labelledby="contact-cta-note" data-link-location="contact_cta">
+  <p id="contact-cta-note" class={s.note}>お問い合わせ・お仕事のご依頼はこちらから</p>
   <LinkButton variant="outline" href="/contact">contact →</LinkButton>
+  <p class={s.booking}><span aria-hidden="true">// </span><Link href={BOOKING_NEWS_PATH} tone="accent" underline>DJ・VJ のブッキングについて →</Link></p>
 </section>
