@@ -43,9 +43,9 @@ export const privacy = {
   kicker: '// 個人情報のこと',
   lead: 'このサイトで受け取る情報と、その使いみち。',
   description:
-    'napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics)、Cookie について。',
+    'napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics・Google アナリティクス)、Cookie とオプトアウトについて。',
   lastUpdatedLabel: 'last updated',
-  lastUpdated: '2026-11-16',
+  lastUpdated: '2026-12-11',
   sections: [
     {
       no: '01',
@@ -55,6 +55,7 @@ export const privacy = {
         { kind: 'paragraph', text: '受け取るのは、お問い合わせフォームに書いてもらった内容だけです。' },
         { kind: 'list', items: ['お名前', 'メールアドレス', '本文'] },
         { kind: 'paragraph', text: '会員登録やログインはありません。' },
+        { kind: 'paragraph', text: 'このほか、サイトを良くするためのアクセス解析で、閲覧の情報を外部サービスに送っています(03・04 を見てください)。' },
       ],
     },
     {
@@ -82,7 +83,16 @@ export const privacy = {
             { service: 'Resend', purpose: 'フォームの内容をぼくにメールで届ける', data: 'お名前、メールアドレス、本文' },
             { service: 'Discord', purpose: '新しいお問い合わせをぼくに知らせる', data: 'お名前、メールアドレス、本文（ぼく専用の非公開チャンネル）' },
             { service: 'Cloudflare Web Analytics', purpose: '閲覧数を数えて、サイトを良くする', data: '個人を特定しない集計データ' },
+            {
+              service: 'Google アナリティクス 4(Cloudflare Zaraz 経由)',
+              purpose: 'どのページがどう読まれているかを知って、サイトを良くする',
+              data: '閲覧したページ、リンクのクリックやスクロールなどの操作、おおよその地域、端末とブラウザの種類、Cookie による識別子',
+            },
           ],
+        },
+        {
+          kind: 'paragraph',
+          text: 'Google アナリティクスは Cookie を使って、個人を特定しない形でデータを集めます。Google がこのデータをどう扱うかは「Google のサービスを使用するサイトやアプリから収集した情報の Google による使用」(https://policies.google.com/technologies/partner-sites?hl=ja)を見てください。',
         },
       ],
     },
@@ -90,7 +100,13 @@ export const privacy = {
       no: '04',
       heading: 'cookies',
       question: '// Cookie は？',
-      blocks: [{ kind: 'paragraph', text: 'トラッキングや広告のための Cookie は使っていません。広告も出していません。' }],
+      blocks: [
+        { kind: 'paragraph', text: 'アクセス解析のために、Google アナリティクスの Cookie(_ga など)を使っています。広告のための Cookie は使っておらず、広告も出していません。' },
+        {
+          kind: 'paragraph',
+          text: 'Google アナリティクスにデータを送りたくないときは、ブラウザで Cookie を無効にするか、Google アナリティクス オプトアウト アドオン(https://tools.google.com/dlpage/gaoptout?hl=ja)を使ってください。',
+        },
+      ],
     },
     {
       no: '05',
