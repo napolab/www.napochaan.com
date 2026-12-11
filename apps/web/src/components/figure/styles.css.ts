@@ -132,6 +132,12 @@ export const tag = css({
   bottom: '0',
   zIndex: '[2]',
   pointerEvents: 'none',
+  // Never wrap: the caption can fall back to a long alt text, which would
+  // otherwise cover the picture. Clip to a single line with an ellipsis.
+  maxWidth: 'full',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
   fontFamily: 'mono',
   fontVariationSettings: '"wght" 600',
   fontSize: '[10px]',
