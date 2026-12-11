@@ -88,11 +88,11 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 
 ## news 更新
 
-既存のお知らせ(`news` collection)の本文・title などを MCP から更新できる。ツールは `list_news` / `get_news` / `update_news` / `publish_news` の 4 つ(作成・削除ツールは無い。新規作成と削除は admin UI で行う)。
+お知らせ(`news` collection)の作成・更新を MCP から行える。ツールは `list_news` / `get_news` / `create_news` / `update_news` / `publish_news` の 5 つ(削除ツールは無い。削除は admin UI で行う)。
 
 1. `list_news`(publishedAt 降順、draft 含む)で `id` を確認する
 2. `get_news`(`id` か `slug`)で本文を Markdown で取得する
-3. `update_news`(指定フィールドだけ draft version として保存。`title` / `bodyMarkdown` / `category` / `publishedAt`(YYYY-MM-DD)/ `pinned` / `url`(`null` で外す)/ `slug`)
+3. 新規は `create_news`(必ず draft。`title` / `slug`(未使用)/ `category` / `publishedAt`(YYYY-MM-DD, JST 暦日)が必須、`pinned`(既定 false)/ `url` / `bodyMarkdown` は任意。本文省略・空文字なら本文なし)。既存は `update_news`(指定フィールドだけ draft version として保存。`title` / `bodyMarkdown` / `category` / `publishedAt`(YYYY-MM-DD)/ `pinned` / `url`(`null` で外す)/ `slug`)
 4. `publish_news`(最新 draft の全フィールドを再送して公開。`/news/<slug>` の URL が返り、web のキャッシュは collection の hook が purge する)
 
 - `bodyMarkdown` の書き方は blog / works と同じ。省略すると本文に触らない。MCP 非対応 block を含む本文は `bodyEditable: false` となり、`bodyMarkdown` での上書きは reject される

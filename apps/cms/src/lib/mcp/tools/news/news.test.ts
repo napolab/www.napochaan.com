@@ -261,8 +261,70 @@ describe('news collection', () => {
   });
 });
 
+describe('createNews', () => {
+  const baseInput = { title: '新しいお知らせ', slug: 'new-news', category: 'notification' as const, publishedAt: '2026-09-01' };
+
+  it('draft として作成し、id / slug / adminURL / publish_news の hint を返す', async () => {
+    const { payload, codec, deps } = createDeps();
+    payload.create.mockResolvedValue(newsDoc({ slug: 'new-news', _status: 'draft' }));
+
+    const result = await createNewsToolHandlers(deps).createNews({ ...baseInput, url: 'https://example.com' });
+
+    expect(result.isError).toBeUndefined();
+    expect(payload.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'news',
+        draft: true,
+        overrideAccess: false,
+        user,
+        data: expect.objectContaining({ title: '新しいお知らせ', slug: 'new-news', category: 'notification', publishedAt: '2026-09-01', pinned: false, url: 'https://example.com', _status: 'draft' }),
+      }),
+    );
+    expect(codec.toLexical).not.toHaveBeenCalled();
+    expect(payload.create.mock.calls[0]?.[0].data).not.toHaveProperty('body');
+    const body = parseText(result.content[0]?.text);
+    expect(body).toEqual(expect.objectContaining({ id: 5, slug: 'new-news', status: 'draft', adminURL: `${CMS_ORIGIN}/collections/news/5` }));
+    expect(body['note']).toContain('publish_news');
+  });
+
+  it('bodyMarkdown があれば codec に渡して body を保存し、空文字なら本文なし', async () => {
+    const { payload, codec, deps } = createDeps();
+    payload.create.mockResolvedValue(newsDoc({ _status: 'draft' }));
+    const handlers = createNewsToolHandlers(deps);
+
+    await handlers.createNews({ ...baseInput, bodyMarkdown: '本文' });
+    expect(codec.toLexical).toHaveBeenCalledTimes(1);
+    expect(payload.create.mock.calls[0]?.[0].data).toHaveProperty('body');
+
+    await handlers.createNews({ ...baseInput, bodyMarkdown: '' });
+    expect(codec.toLexical).toHaveBeenCalledTimes(1);
+    expect(payload.create.mock.calls[1]?.[0].data).not.toHaveProperty('body');
+  });
+
+  it('slug が既に使われていたら recovery hint で reject し create しない', async () => {
+    const { payload, deps } = createDeps();
+    payload.find.mockResolvedValue({ docs: [{ id: 9 }] });
+
+    const result = await createNewsToolHandlers(deps).createNews(baseInput);
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('new-news');
+    expect(payload.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['2026/09/01', '2026-02-30'])('不正な publishedAt(%s)は reject し create しない', async (publishedAt) => {
+    const { payload, deps } = createDeps();
+
+    const result = await createNewsToolHandlers(deps).createNews({ ...baseInput, publishedAt });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('publishedAt');
+    expect(payload.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('registerNewsTools', () => {
-  it('4 ツールを登録し、update_news の category スキーマは options のみ受理する', () => {
+  it('5 ツールを登録し、update_news の category スキーマは options のみ受理する', () => {
     const { deps } = createDeps();
     const schemas: Record<string, Record<string, z.ZodTypeAny> | undefined> = {};
     const server = {
@@ -273,7 +335,12 @@ describe('registerNewsTools', () => {
 
     registerNewsTools(server, deps);
 
-    expect(Object.keys(schemas)).toEqual(['list_news', 'get_news', 'update_news', 'publish_news']);
+    expect(Object.keys(schemas)).toEqual(['list_news', 'get_news', 'create_news', 'update_news', 'publish_news']);
+    const createSchemas = schemas['create_news'];
+    expect(createSchemas?.['slug']?.safeParse('Bad_Slug').success).toBe(false);
+    expect(createSchemas?.['slug']?.safeParse('good-slug').success).toBe(true);
+    expect(createSchemas?.['category']?.safeParse('unknown').success).toBe(false);
+    expect(createSchemas?.['category']?.safeParse('dj').success).toBe(true);
     const category = schemas['update_news']?.['category'];
     if (category === undefined) throw new Error('category スキーマが捕まえられなかった');
     for (const value of NEWS_CATEGORY_OPTIONS) expect(category.safeParse(value).success).toBe(true);
