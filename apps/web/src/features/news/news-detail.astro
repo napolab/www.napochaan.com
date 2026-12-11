@@ -32,7 +32,7 @@ const toNavItem = (news: { id: string; slug: string; title: string } | undefined
 <div class={styles.body}>
   {
     item.body !== undefined && (
-      <QuoteShareIsland client:load pathname={pathname} props={{ url, title: item.title }}>
+      <QuoteShareIsland client:idle pathname={pathname} props={{ url, title: item.title }}>
         <RichText data={item.body} />
       </QuoteShareIsland>
     )

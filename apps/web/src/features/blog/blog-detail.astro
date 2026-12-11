@@ -38,7 +38,7 @@ const crumbs = [{ href: '/', label: 'home' }, { href: '/blog', label: 'blog' }, 
   <div class={styles.bodyCol} data-toc-body="true">
     {
       post.body !== undefined && (
-        <QuoteShareIsland client:load pathname={pathname} props={{ url, title: post.title }}>
+        <QuoteShareIsland client:idle pathname={pathname} props={{ url, title: post.title }}>
           <RichText data={post.body} />
         </QuoteShareIsland>
       )

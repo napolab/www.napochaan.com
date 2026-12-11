@@ -6,6 +6,26 @@ import { MOTION_STORAGE_KEY } from '@utils/prefers-reduced-motion';
 import { GAME_OF_LIFE_TAG, defineGameOfLifeElement } from './element';
 import { sharedLifeEngine } from './shared-engine';
 
+// Gate for @utils/idle-after-load: runs the callback at once by default (the suites
+// below assume a started element); `deferred` holds it until `release()`.
+const { gate } = vi.hoisted(() => ({ gate: { deferred: false, pending: [] as Array<() => void> } }));
+vi.mock('@utils/idle-after-load', () => ({
+  whenIdleAfterLoad: (fn: () => void) => {
+    if (!gate.deferred) {
+      fn();
+      return () => {};
+    }
+    const entry = () => fn();
+    gate.pending.push(entry);
+    return () => {
+      gate.pending.splice(gate.pending.indexOf(entry), 1);
+    };
+  },
+}));
+const release = () => {
+  for (const fn of gate.pending.splice(0)) fn();
+};
+
 // The markup game-of-life.astro renders, inside a sized box (the life frame / demo cell).
 // The inline canvas sizing stands in for the panda class the .astro sets.
 const mount = (attributes = '') => {
@@ -61,11 +81,44 @@ describe('<game-of-life>', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     write(MOTION_STORAGE_KEY, null);
+    gate.deferred = false;
+    gate.pending.length = 0;
   });
 
   it('registers once (re-running the bundled script is a no-op)', () => {
     expect(() => defineGameOfLifeElement()).not.toThrow();
     expect(customElements.get(GAME_OF_LIFE_TAG)).toBeDefined();
+  });
+
+  // The grid is drawn at bind, the evolution only starts after load + idle.
+  it('draws the seeded grid at once but starts evolving only once idle-after-load fires', async () => {
+    gate.deferred = true;
+    const { canvas } = mount();
+    await settle();
+    const before = generation();
+    const first = pixels(canvas);
+    expect(canvas.width).toBeGreaterThan(0);
+
+    frames(1000);
+    expect(generation()).toBe(before);
+    expect(pixels(canvas)).toBe(first);
+
+    release();
+    frames(1000);
+    expect(generation()).toBeGreaterThan(before);
+  });
+
+  it('never starts the loop when removed before idle-after-load fires', async () => {
+    gate.deferred = true;
+    const { container } = mount();
+    await settle();
+    container.remove();
+    await settle();
+    const before = generation();
+
+    release();
+    frames(1000);
+    expect(generation()).toBe(before);
   });
 
   it('seeds the shared engine from its box and ticks it at ~7fps', async () => {

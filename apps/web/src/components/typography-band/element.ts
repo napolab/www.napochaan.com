@@ -1,7 +1,7 @@
 import { prefersReducedMotion, subscribeReducedMotion } from '@utils/prefers-reduced-motion';
 
 import { bindBand } from './bind-band';
-import { whenIdleAfterLoad } from './idle-after-load';
+import { whenIdleAfterLoad } from '@utils/idle-after-load';
 
 import type { BandTracks } from './bind-band';
 

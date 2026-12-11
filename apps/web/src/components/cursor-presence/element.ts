@@ -1,6 +1,7 @@
 import { containerResizer } from '@components/canvas-resize/container-resizer';
 import { createLazyVisitorPointerApp } from '@lib/cursor/lazy-visitor-pointer-app';
 import { defineCache } from '@utils/define-cache';
+import { whenIdleAfterLoad } from '@utils/idle-after-load';
 
 import { bindCursorLayer } from './bind-cursor-layer';
 import { bindPointerSend } from './bind-pointer-send';
@@ -34,6 +35,11 @@ import type { VisitorPointerApp } from '@lib/cursor/visitor-pointer-app';
 // Persisted, it never re-renders from the server: the channel follows
 // `astro:page-load`, and the stage (replaced with <body> on every swap) is re-resolved
 // after `astro:after-swap` (./track-surface).
+//
+// Start-up: the socket (and the cursor layer) opens after load + idle
+// (@utils/idle-after-load), so the WebSocket handshake and the lazy hono / zod chunk
+// never compete with LCP / TBT. Nothing is visible before then anyway: remote cursors
+// only appear once the socket is up.
 export const CURSOR_PRESENCE_TAG = 'cursor-presence';
 
 const PAGE_LOAD_EVENT = 'astro:page-load';
@@ -51,6 +57,7 @@ export class CursorPresenceElement extends HTMLElement {
   #app: VisitorPointerApp | undefined;
   #session: Session | undefined;
   #layer: (() => void) | undefined;
+  #cancelPending: (() => void) | undefined;
   #getColor = defineCache(readCursorColor);
 
   connectedCallback() {
@@ -104,13 +111,27 @@ export class CursorPresenceElement extends HTMLElement {
     if (session === undefined) return;
     if (!isPresenceEnabled()) {
       // Opted out: no socket, not counted by peers, nothing drawn.
+      this.#cancelStart();
       this.#closeLayer(session);
       session.app.end();
       return;
     }
-    if (this.#layer !== undefined) return;
+    if (this.#layer !== undefined || this.#cancelPending !== undefined) return;
+    this.#cancelPending = whenIdleAfterLoad(() => {
+      this.#cancelPending = undefined;
+      this.#start(session);
+    });
+  }
+
+  #start(session: Session) {
+    if (this.#session !== session || !isPresenceEnabled() || this.#layer !== undefined) return;
     session.app.start();
     this.#layer = session.bindLayer();
+  }
+
+  #cancelStart() {
+    this.#cancelPending?.();
+    this.#cancelPending = undefined;
   }
 
   #closeLayer(session: Session) {
@@ -123,6 +144,7 @@ export class CursorPresenceElement extends HTMLElement {
     const session = this.#session;
     if (session === undefined) return;
     this.#session = undefined;
+    this.#cancelStart();
     this.#closeLayer(session);
     session.dispose();
     session.app.end();

@@ -1,4 +1,5 @@
 import { containerResizer } from '@components/canvas-resize/container-resizer';
+import { whenIdleAfterLoad } from '@utils/idle-after-load';
 import { prefersReducedMotion, subscribeReducedMotion } from '@utils/prefers-reduced-motion';
 
 import { bindLifeCanvas, startLifeLoop } from './bind-life';
@@ -28,6 +29,9 @@ import type { LifeEngine } from './engine';
 //
 // Reduced motion (OS + header toggle): the grid is still sized and drawn once, but no
 // loop runs; the subscription starts / stops the loop live.
+//
+// Start-up: the seeded grid is drawn immediately (bind), but the 7fps evolution only
+// starts after load + idle (@utils/idle-after-load) so it never competes with LCP / TBT.
 export const GAME_OF_LIFE_TAG = 'game-of-life';
 
 const resolveEngine = (element: HTMLElement): LifeEngine => (element.getAttribute('engine') === 'isolated' ? createPlaceholderLifeEngine() : sharedLifeEngine);
@@ -36,6 +40,7 @@ export class GameOfLifeElement extends HTMLElement {
   #engine: LifeEngine | undefined;
   #unbindCanvas: (() => void) | undefined;
   #stopLoop: (() => void) | undefined;
+  #cancelPending: (() => void) | undefined;
   #unsubscribe: (() => void) | undefined;
 
   connectedCallback() {
@@ -65,13 +70,22 @@ export class GameOfLifeElement extends HTMLElement {
       this.#stop();
       return;
     }
-    if (this.#stopLoop !== undefined) return;
+    if (this.#stopLoop !== undefined || this.#cancelPending !== undefined) return;
+    this.#cancelPending = whenIdleAfterLoad(() => {
+      this.#cancelPending = undefined;
+      this.#startLoop();
+    });
+  }
+
+  #startLoop() {
     const canvas = this.querySelector('canvas');
-    if (canvas === null || this.#engine === undefined) return;
+    if (!this.isConnected || prefersReducedMotion() || canvas === null || this.#engine === undefined) return;
     this.#stopLoop = startLifeLoop({ canvas, engine: this.#engine });
   }
 
   #stop() {
+    this.#cancelPending?.();
+    this.#cancelPending = undefined;
     this.#stopLoop?.();
     this.#stopLoop = undefined;
   }

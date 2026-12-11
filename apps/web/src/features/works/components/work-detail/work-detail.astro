@@ -55,7 +55,7 @@ const pathname = Astro.url.pathname;
   <p class={styles.meta}>{work.type} · {work.year}</p>
   {
     body !== undefined && (
-      <QuoteShareIsland client:load pathname={pathname} props={{ url, title: work.title }}>
+      <QuoteShareIsland client:idle pathname={pathname} props={{ url, title: work.title }}>
         <RichText data={body} class={styles.body} />
       </QuoteShareIsland>
     )

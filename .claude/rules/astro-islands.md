@@ -119,3 +119,13 @@ then mounts React from a dynamic import:
   `cursor-presence/presence-count.ts`, `sys-bar/clock-store.ts`, `@utils/motion-toggle`);
   the React hooks wrap them. `src/test-utils/element-import-graph.test.ts` fails when an
   element's static import graph reaches React.
+
+## Hydration Timing: `client:idle` for Intent-Only Leaves
+
+`client:load` is for leaves the first paint depends on (contact form, live preview). A leaf
+that only reacts to later user intent — the lightbox zoom (`Figure` / gallery archive) and
+`QuoteShare` (text selection) — uses `client:idle`, so react-dom + react-aria Dialog stay off
+the load critical path (Lighthouse TBT / unused JS). Likewise, decorative loops in the shell
+(`game-of-life`, `cursor-presence`, `typography-band`) start through
+`@utils/idle-after-load` (`whenIdleAfterLoad`): the static first frame is painted
+immediately, the animation / socket begins after load + idle.
