@@ -98,6 +98,18 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 - `bodyMarkdown` の書き方は blog / works と同じ。省略すると本文に触らない。MCP 非対応 block を含む本文は `bodyEditable: false` となり、`bodyMarkdown` での上書きは reject される
 - 公開済みのお知らせを `update_news` しただけでは公開版は変わらない。`publish_news` が必要
 
+## gallery 入稿
+
+`/gallery`(とホームの写真枠)に載る写真(`gallery` collection)も MCP から入稿できる。ツールは `list_gallery` / `get_gallery` / `create_gallery` / `update_gallery` / `publish_gallery` / `delete_gallery` の 6 つ。並べ替えツールは無い(順序は admin のドラッグで変える)。
+
+1. `upload_media` で画像を登録し、`id` を控える
+2. `create_gallery`(`imageMediaID` 必須、`caption` / `alt` 任意。常に draft で、表示順の**末尾**に入る = ホームの先頭 6 枠には入らない)
+3. `publish_gallery`(最新 draft の全フィールドを再送して公開。web のキャッシュは collection の hook が purge する)
+
+- `list_gallery` は `_order`(表示順)で返し、`position`(全件中の順位)と `homeTop`(ホームの枠に入っているか)を付ける。ホームは published だけを表示するので、`homeTop` は published のみの並びの先頭 6 件で判定する(draft は枠を消費しない)
+- `update_gallery` は指定したフィールドだけを draft version として保存する。`caption` / `alt` は `null` で消せる。公開版への反映は `publish_gallery` が必要
+- `delete_gallery` はハード削除で復元できない
+
 ## アクセス失効(漏洩時)
 
 認可は Access 側にあるので、KV の grant / token を消す手順は無い（`OAUTH_KV` は廃止）。恒久的に効く順に:

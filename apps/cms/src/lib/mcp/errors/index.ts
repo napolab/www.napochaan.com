@@ -21,6 +21,11 @@ export class LogNotFoundError extends Error {
   override name = 'LogNotFoundError' as const;
 }
 
+// 指定 id の gallery(写真)が見つからない。
+export class GalleryNotFoundError extends Error {
+  override name = 'GalleryNotFoundError' as const;
+}
+
 // 指定 id/slug の work(制作物)が見つからない。
 export class WorkNotFoundError extends Error {
   override name = 'WorkNotFoundError' as const;
@@ -141,6 +146,7 @@ export type McpToolError =
   | InvalidInputError
   | PostNotFoundError
   | LogNotFoundError
+  | GalleryNotFoundError
   | WorkNotFoundError
   | NewsNotFoundError
   | MediaNotFoundError
