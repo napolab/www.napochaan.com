@@ -17,6 +17,14 @@ const photos: GalleryPhoto[] = [
 ];
 
 describe('GalleryArchive', () => {
+  it('loads grid images at quality 60 and the first one eagerly', async () => {
+    await render(<GalleryArchive photos={photos} />);
+    const img = page.getByRole('img', { name: 'flyer a' }).first().element();
+    expect(img.getAttribute('src')).toContain('q=60');
+    expect(img.getAttribute('loading')).toBe('eager');
+    expect(img.getAttribute('fetchpriority')).toBe('high');
+  });
+
   it('renders every photo', async () => {
     await render(<GalleryArchive photos={photos} />);
     await expect.element(page.getByRole('img', { name: 'flyer a' }).first()).toBeInTheDocument();

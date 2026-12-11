@@ -21,17 +21,20 @@ type Props = {
   children: ReactNode;
 };
 
+// Accessible name for the trigger / dialog when the photo has no alt text.
+const FALLBACK_LABEL = 'プレビューを開く';
+
 export const Lightbox = ({ src, alt, width, height, triggerClassName, children }: Props) => {
   const imageStyle = useMemo(() => ({ '--ar': `${width} / ${height}` }) as CSSProperties, [width, height]);
 
   return (
     <DialogTrigger>
-      <Button className={triggerClassName} aria-label={alt}>
+      <Button className={triggerClassName} aria-label={alt || FALLBACK_LABEL}>
         {children}
       </Button>
       <ModalOverlay className={styles.overlay} isDismissable data-testid="gallery-overlay">
         <Modal className={styles.modal}>
-          <Dialog className={styles.dialog} aria-label={alt}>
+          <Dialog className={styles.dialog} aria-label={alt || 'プレビュー'}>
             {({ close }) => (
               <>
                 <Image
