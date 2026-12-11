@@ -98,7 +98,7 @@ const parseNewsQuery = (input: { id?: number; slug?: string }): ResultAsync<News
 export const createNewsToolHandlers = (deps: NewsToolDeps) => {
   const { payload, user, codec, webOrigin, cmsOrigin } = deps;
 
-  const { resolveNextBody, buildBodyPayload } = createBodyPipeline<NewsBody>({ payload, user, codec, siteBaseUrl: webOrigin, wording: NEWS_UNEDITABLE_WORDING });
+  const { prepareBody, resolveNextBody, buildBodyPayload } = createBodyPipeline<NewsBody>({ payload, user, codec, siteBaseUrl: webOrigin, wording: NEWS_UNEDITABLE_WORDING });
 
   // depth: 0 で読む(populate すると upload node が生 URL で書き出される)。
   const findNews = (query: NewsQuery): ResultAsync<News | null, McpToolError> => {
@@ -127,6 +127,10 @@ export const createNewsToolHandlers = (deps: NewsToolDeps) => {
   const requireSlugChangeAvailable = (slug: string | undefined, current: News): ResultAsync<void, McpToolError> =>
     slug === undefined || slug === current.slug ? okAsync(undefined) : requireSlugAvailable(payload, 'news', slug, 'update_news');
 
+  // create 系: bodyMarkdown 省略・空なら本文なし(codec を呼ばない)、あれば prepareBody。
+  const prepareBodyIfProvided = (bodyMarkdown: string | undefined): ResultAsync<NewsBody | undefined, McpToolError> =>
+    bodyMarkdown === undefined || bodyMarkdown === '' ? okAsync(undefined) : prepareBody(bodyMarkdown);
+
   const buildGetNewsPayload = (doc: News) => buildBodyPayload(doc.body ?? undefined).map((bodyPayload) => ({ ...toSummary(doc), adminURL: adminURLOf(cmsOrigin, doc.id), ...bodyPayload }));
 
   return {
@@ -148,6 +152,41 @@ export const createNewsToolHandlers = (deps: NewsToolDeps) => {
         .match(ok, toToolError),
 
     getNews: (input: { id?: number; slug?: string }): Promise<ToolResult> => parseNewsQuery(input).andThen(findNews).andThen(requireNews).andThen(buildGetNewsPayload).match(ok, toToolError),
+
+    createNews: (input: { title: string; slug: string; category: News['category']; publishedAt: string; pinned?: boolean; url?: string; bodyMarkdown?: string }): Promise<ToolResult> =>
+      // 副作用(media alt 同期)を伴う本文処理は失敗しうる検証の最後に置く(works の createWork と同じ)。
+      validateDate(input.publishedAt)
+        .asyncAndThen(() => requireSlugAvailable(payload, 'news', input.slug, 'update_news'))
+        .andThen(() => prepareBodyIfProvided(input.bodyMarkdown))
+        .andThen((body) =>
+          fromPromise(
+            payload.create({
+              collection: 'news',
+              draft: true,
+              data: {
+                title: input.title,
+                slug: input.slug,
+                category: input.category,
+                publishedAt: input.publishedAt,
+                pinned: input.pinned ?? false,
+                url: input.url,
+                ...(body === undefined ? {} : { body }),
+                _status: 'draft',
+              },
+              overrideAccess: false,
+              user,
+            }),
+            (cause) => new PayloadOperationError('お知らせの作成に失敗しました', { cause }),
+          ),
+        )
+        .map((created) => ({
+          id: created.id,
+          slug: created.slug,
+          status: 'draft',
+          adminURL: adminURLOf(cmsOrigin, created.id),
+          note: 'draft として作成済み。公開反映には publish_news が必要。',
+        }))
+        .match(ok, toToolError),
 
     updateNews: (input: {
       id: number;
@@ -264,6 +303,25 @@ export const registerNewsTools = (server: McpServer, deps: NewsToolDeps): void =
       annotations: { readOnlyHint: true },
     },
     handlers.getNews,
+  );
+
+  server.registerTool(
+    'create_news',
+    {
+      title: 'news 作成(draft)',
+      description: 'お知らせを必ず draft として作成する(公開は publish_news のみ)。bodyMarkdown は省略・空文字なら本文なし。本文の画像・block 構文は bodyMarkdown フィールドの説明を参照。',
+      inputSchema: {
+        title: z.string().min(1),
+        slug: z.string().regex(SLUG_PATTERN, '小文字英数字とハイフンのみ(先頭・末尾・連続ハイフン不可)'),
+        category: z.enum(NEWS_CATEGORY_OPTIONS).describe(CATEGORY_HELP),
+        publishedAt: z.string().describe('公開日。YYYY-MM-DD(JST 暦日)'),
+        pinned: z.boolean().optional().describe('news の先頭に固定表示するか。既定は false'),
+        url: z.string().url().optional().describe(URL_HELP),
+        bodyMarkdown: z.string().optional().describe(BODY_MARKDOWN_HELP),
+      },
+      annotations: { destructiveHint: false },
+    },
+    handlers.createNews,
   );
 
   server.registerTool(
