@@ -14,6 +14,7 @@ import { ACCESS_ASSERTION_HEADER, authenticateMCPRequest } from '@lib/mcp/access
 import { MCPUserLookupFailed } from '@lib/mcp/errors';
 import { createMarkdownCodec } from '@lib/mcp/markdown';
 import { registerBlogTools } from '@lib/mcp/tools';
+import { registerGalleryTools } from '@lib/mcp/tools/gallery';
 import { registerLogTools } from '@lib/mcp/tools/logs';
 import { registerNewsTools } from '@lib/mcp/tools/news';
 import { registerWorkTools } from '@lib/mcp/tools/works';
@@ -169,6 +170,8 @@ const serveMCP = async (request: Request, payload: Payload, user: User, signingS
   });
   // logs は richText を持たないので codec は渡さない。
   registerLogTools(server, { payload, user });
+  // gallery もフラットな collection(画像 + caption/alt)なので codec は渡さない。
+  registerGalleryTools(server, { payload, user });
   // works の本文は blog と同じ editor features で書かれるため、同じ editorConfig から codec を組む
   // (本文パイプラインも blog と共用、src/lib/mcp/tools/shared/body-pipeline)。
   registerWorkTools(server, {
