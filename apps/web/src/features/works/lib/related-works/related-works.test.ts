@@ -33,10 +33,29 @@ describe('relatedWorks', () => {
     expect(relatedWorks(works, target!, 2).map((work) => work.id)).toEqual(['4', '5']);
   });
 
-  it('returns fewer than the limit when not enough match', () => {
+  it('fills the remaining slots with the most recent other works', () => {
     const [target] = works.filter((work) => work.id === '1');
 
-    expect(relatedWorks(works, target!)).toEqual([]);
+    expect(relatedWorks(works, target!).map((work) => work.id)).toEqual(['2', '3', '4']);
+  });
+
+  it('keeps same-type works first, then tops up with recent others', () => {
+    const rows: readonly WorkRow[] = [
+      { id: '1', slug: 'a', no: '01', title: 'a', type: 'vj', year: 2020 },
+      { id: '2', slug: 'b', no: '02', title: 'b', type: 'vj', year: 2019 },
+      { id: '3', slug: 'c', no: '03', title: 'c', type: 'dev', year: 2021 },
+      { id: '4', slug: 'd', no: '04', title: 'd', type: 'dev', year: 2025, date: '2025-01-01' },
+      { id: '5', slug: 'e', no: '05', title: 'e', type: 'dev', year: 2025, date: '2025-06-01' },
+    ];
+
+    expect(relatedWorks(rows, rows[0]!).map((work) => work.id)).toEqual(['2', '5', '4']);
+  });
+
+  it('returns fewer than the limit only when the archive is that small', () => {
+    const [only, other] = works;
+
+    expect(relatedWorks([only!, other!], only!)).toEqual([other]);
+    expect(relatedWorks([only!], only!)).toEqual([]);
   });
 
   it('never includes the work itself', () => {

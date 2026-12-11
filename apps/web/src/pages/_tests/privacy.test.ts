@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import PrivacyPage from '../privacy.astro';
 import { privacy } from '../../features/privacy/content';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
@@ -19,10 +20,23 @@ const textOf = (html: string): string =>
     .replace(/\s+/g, '');
 
 describe('/privacy', () => {
+  it('emits a BreadcrumbList', async () => {
+    const [node] = jsonLDOf(await render());
+    expect(node).toMatchObject({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { position: 1, name: 'home' },
+        { position: 2, name: 'privacy', item: 'http://localhost:8788/privacy' },
+      ],
+    });
+  });
+
   it('carries the section metadata (title, description, canonical, markdown alternate)', async () => {
     const html = await render();
     expect(html).toContain('<title>privacy — napochaan</title>');
-    expect(html).toContain('<meta name="description" content="このサイトで受け取る情報と、その使いみち。"');
+    expect(html).toContain(
+      '<meta name="description" content="napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics)、Cookie について。"',
+    );
     expect(html).toContain('<link rel="canonical" href="http://localhost:8788/privacy"');
     expect(html).toMatch(/<link rel="alternate" type="text\/markdown"[^>]*href="http:\/\/localhost:8788\/privacy\.md"/);
   });

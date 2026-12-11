@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { logManual, logPosts, logWorks } from './log-fixtures';
 import LogPage from '../log.astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
@@ -13,10 +14,18 @@ vi.mock('../../features/log/lib/fetch-external-posts', () => ({ fetchExternalPos
 const render = async (): Promise<string> => (await renderPage(LogPage, '/log')).text();
 
 describe('/log', () => {
+  it('emits a CollectionPage (no item list) next to the BreadcrumbList', async () => {
+    const nodes = jsonLDOf(await render());
+    expect(nodes).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
+    const page = nodes.find((node) => (node as { '@type'?: string })['@type'] === 'CollectionPage');
+    expect(page).toMatchObject({ name: 'log', url: 'http://localhost:8788/log', inLanguage: 'ja' });
+    expect(page).not.toHaveProperty('mainEntity');
+  });
+
   it('titles the page and links its feed and markdown twin', async () => {
     const html = await render();
     expect(html).toContain('<title>log — napochaan</title>');
-    expect(html).toContain('<meta name="description" content="活動年表 — DJ・VJ・リリース・制作物の記録。"');
+    expect(html).toContain('<meta name="description" content="napochaan の活動年表。DJ・VJ の出演、リリース、制作物の公開などの活動を時系列で記録しています。"');
     expect(html).toContain('<link rel="canonical" href="http://localhost:8788/log"');
     expect(html).toContain('<link rel="alternate" type="application/rss+xml" href="http://localhost:8788/log/rss.xml" title="napochaan — log"');
     expect(html).toContain('<link rel="alternate" type="text/markdown" href="http://localhost:8788/log.md" title="log"');

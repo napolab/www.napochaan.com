@@ -4,6 +4,7 @@ import GalleryPage from '../gallery.astro';
 import * as rss from '../gallery/rss.xml';
 import { ORIGIN, renderEndpoint, renderPage } from '../../test-utils/astro-container';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
+import { jsonLDOf } from '../../test-utils/json-ld';
 
 import type { GalleryPhoto } from '@components/gallery-archive';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
@@ -28,6 +29,11 @@ describe('/gallery', () => {
     expect(html).toContain('rel="canonical" href="http://localhost:8788/gallery"');
     expect(html).toContain('"@type":"BreadcrumbList"');
     expect(html).toContain('<meta property="og:image" content="http://localhost:8788/og-default.png"');
+  });
+
+  it('emits a CollectionPage JSON-LD', async () => {
+    const page = jsonLDOf(await render()).find((node) => (node as { '@type'?: string })['@type'] === 'CollectionPage');
+    expect(page).toMatchObject({ name: 'gallery', url: 'http://localhost:8788/gallery', isPartOf: { '@id': 'http://localhost:8788/#website' } });
   });
 
   it('renders the header, the feed link and the labelled gallery section', async () => {

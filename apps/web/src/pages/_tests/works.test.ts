@@ -5,6 +5,7 @@ import NotFoundPage from '../404.astro';
 import WorksIndexPage from '../works/index.astro';
 import WorksPagedPage from '../works/page/[num].astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
@@ -15,10 +16,24 @@ const renderIndex = async (): Promise<string> => (await renderPage(WorksIndexPag
 const renderPaged = async (num: string): Promise<Response> => renderPage(WorksPagedPage, `/works/page/${num}`, { '/404': NotFoundPage }, { num });
 
 describe('/works', () => {
+  it('emits a CollectionPage with an ItemList next to the BreadcrumbList', async () => {
+    const nodes = jsonLDOf(await renderIndex());
+    expect(nodes).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
+    const page = nodes.find((node) => (node as { '@type'?: string })['@type'] === 'CollectionPage');
+    expect(page).toMatchObject({ name: 'works', url: 'http://localhost:8788/works', inLanguage: 'ja', isPartOf: { '@id': 'http://localhost:8788/#website' } });
+    const list = (page as { mainEntity: { itemListElement: { position: number; url: string }[] } }).mainEntity.itemListElement;
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.length).toBeLessThanOrEqual(50);
+    expect(list[0]).toMatchObject({ position: 1 });
+    expect(list[0]?.url).toMatch(/^http:\/\/localhost:8788\/works\//);
+  });
+
   it('titles the page and links its feed and markdown twin', async () => {
     const html = await renderIndex();
     expect(html).toContain('<title>works — napochaan</title>');
-    expect(html).toContain('<meta name="description" content="制作物のアーカイブ — 開発・VRChat・映像・グラフィック。"');
+    expect(html).toContain(
+      '<meta name="description" content="napochaan の制作実績(works)。Web サイト・アプリ開発、VRChat ワールドやギミック、VJ・映像、フライヤーなどのグラフィック制作をまとめたアーカイブです。"',
+    );
     expect(html).toContain('<link rel="canonical" href="http://localhost:8788/works"');
     expect(html).toContain('<link rel="alternate" type="application/rss+xml" href="http://localhost:8788/works/rss.xml" title="napochaan — works"');
     expect(html).toContain('<link rel="alternate" type="text/markdown" href="http://localhost:8788/works.md"');

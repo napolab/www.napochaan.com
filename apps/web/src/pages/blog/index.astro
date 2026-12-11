@@ -8,15 +8,22 @@ import { blogIndexMetadata } from '../../features/blog/metadata';
 import * as s from '../../features/blog/styles.css';
 import SiteLayout from '../../layouts/site-layout.astro';
 import { buildLinkHeader } from '@utils/seo/link-header';
+import { withCollectionPage } from '@utils/seo/with-collection-page';
 
 const page = await loadBlogList(1);
 if (page === undefined) return Astro.rewrite('/404');
 
+const metadata = withCollectionPage(
+  blogIndexMetadata,
+  'blog',
+  page.posts.map((post) => ({ name: post.title, path: `/blog/${post.slug}` })),
+);
+
 // RFC 8288 discovery links; set here, not in the layout (see @utils/seo/link-header).
-Astro.response.headers.set('Link', buildLinkHeader(blogIndexMetadata));
+Astro.response.headers.set('Link', buildLinkHeader(metadata));
 ---
 
-<SiteLayout metadata={blogIndexMetadata}>
+<SiteLayout metadata={metadata}>
   <main id="main-content" class={s.main}>
     <BlogList page={page} />
   </main>

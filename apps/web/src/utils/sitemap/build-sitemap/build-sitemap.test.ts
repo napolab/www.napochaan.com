@@ -100,3 +100,30 @@ describe('buildSitemap', () => {
     expect(entries.map((entry) => entry.url)).toContain(baseUrl);
   });
 });
+
+describe('buildSitemap — collection lastmod', () => {
+  const entry = (entries: ReturnType<typeof buildSitemap>, path: string) => entries.find((e) => e.url === `${baseUrl}${path}`);
+
+  it('stamps /works, /blog, /news with their newest item and home with the newest overall', () => {
+    const entries = buildSitemap({
+      baseUrl,
+      news: [{ ...news[0]!, updatedAt: '2026-06-02T10:00:00Z' }],
+      blog: [
+        { ...blog[0]!, updatedAt: '2026-05-03T00:00:00Z' },
+        { ...blog[0]!, id: 'b2', slug: 'blog-two', updatedAt: '2026-05-09T00:00:00Z' },
+      ],
+      works: [{ ...works[0]!, updatedAt: '2026-04-02T00:00:00Z' }],
+    });
+    expect(entry(entries, '/works')?.lastModified).toBe('2026-04-02T00:00:00Z');
+    expect(entry(entries, '/blog')?.lastModified).toBe('2026-05-09T00:00:00Z');
+    expect(entry(entries, '/news')?.lastModified).toBe('2026-06-02T10:00:00Z');
+    expect(entry(entries, '')?.lastModified).toBe('2026-06-02T10:00:00Z');
+  });
+
+  it('leaves gallery, log and the other static pages without lastmod, and empty collections too', () => {
+    const entries = buildSitemap({ baseUrl, news: [], blog: [], works: [] });
+    for (const path of ['', '/works', '/blog', '/news', '/gallery', '/log', '/about', '/contact', '/privacy', '/colophon']) {
+      expect(entry(entries, path)).not.toHaveProperty('lastModified');
+    }
+  });
+});

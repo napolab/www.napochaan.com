@@ -27,8 +27,20 @@ const toLastModified = (updatedAt?: string): string | undefined => {
   return parsed.utc().format('YYYY-MM-DDTHH:mm:ss[Z]');
 };
 
-const toStaticEntry = (baseUrl: string, path: string): SitemapEntry => ({
+type Dated = { date?: string; updatedAt?: string };
+
+// The newest `updatedAt` (falling back to `date`) of a collection as a <lastmod>;
+// undefined for an empty one. W3C datetimes in UTC sort lexicographically.
+const newestLastModified = (items: readonly Dated[]): string | undefined => {
+  const stamps = items.map((item) => toLastModified(item.updatedAt ?? item.date)).filter((stamp) => stamp !== undefined);
+  if (stamps.length === 0) return undefined;
+
+  return stamps.reduce((newest, stamp) => (stamp > newest ? stamp : newest));
+};
+
+const toStaticEntry = (baseUrl: string, path: string, lastModified?: string): SitemapEntry => ({
   url: `${baseUrl}${path}`,
+  ...(lastModified === undefined ? {} : { lastModified }),
   changeFrequency: 'weekly',
   priority: path === '' ? 1 : 0.8,
 });
@@ -43,10 +55,18 @@ const toDetailEntry = (url: string, updatedAt?: string): SitemapEntry => {
 };
 
 export const buildSitemap = ({ baseUrl, news, blog, works }: BuildSitemapArgs): Sitemap => {
-  const staticEntries = STATIC_PATHS.map((path) => toStaticEntry(baseUrl, path));
+  const newsPages = news.filter((item) => item.url === undefined);
+  // The home page lists every section; gallery / log are not loaded here, so they carry no <lastmod>.
+  const lastModifiedByPath: Readonly<Record<string, string | undefined>> = {
+    '': newestLastModified([...news, ...blog, ...works]),
+    '/works': newestLastModified(works),
+    '/blog': newestLastModified(blog),
+    '/news': newestLastModified(news),
+  };
+  const staticEntries = STATIC_PATHS.map((path) => toStaticEntry(baseUrl, path, lastModifiedByPath[path]));
   // External-link news (a `url` is set) has no internal detail page — the detail
   // route 404s for it (see is-external-news) — so it must not appear in the sitemap.
-  const newsEntries = news.filter((item) => item.url === undefined).map((item) => toDetailEntry(`${baseUrl}/news/${item.slug}`, item.updatedAt));
+  const newsEntries = newsPages.map((item) => toDetailEntry(`${baseUrl}/news/${item.slug}`, item.updatedAt));
   const blogEntries = blog.map((post) => toDetailEntry(`${baseUrl}/blog/${post.slug}`, post.updatedAt));
   const worksEntries = works.map((work) => toDetailEntry(`${baseUrl}/works/${work.slug}`, work.updatedAt));
 

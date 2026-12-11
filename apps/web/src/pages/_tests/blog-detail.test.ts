@@ -102,7 +102,9 @@ describe('/blog/[slug]', () => {
       inLanguage: 'ja',
       url: 'http://localhost:8788/blog/a.b',
       image: 'http://localhost:8788/blog/a.b/opengraph-image-fx5gi7',
-      author: { '@type': 'Person', name: 'napochaan', url: 'http://localhost:8788' },
+      author: { '@type': 'Person', '@id': 'http://localhost:8788/#person', name: 'napochaan', url: 'http://localhost:8788' },
+      publisher: { '@id': 'http://localhost:8788/#person' },
+      isPartOf: { '@id': 'http://localhost:8788/#website' },
     });
   });
 });

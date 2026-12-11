@@ -42,7 +42,8 @@ export const privacy = {
   title: 'privacy',
   kicker: '// 個人情報のこと',
   lead: 'このサイトで受け取る情報と、その使いみち。',
-  description: 'このサイトで受け取る情報と、その使いみち。',
+  description:
+    'napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics)、Cookie について。',
   lastUpdatedLabel: 'last updated',
   lastUpdated: '2026-11-16',
   sections: [

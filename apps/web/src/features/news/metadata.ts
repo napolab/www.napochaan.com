@@ -7,7 +7,7 @@ import type { Metadata } from '@utils/seo/metadata';
 
 // Ports of the news routes' `generateMetadata`.
 
-const NEWS_DESCRIPTION = 'お知らせ — 制作・出演・公開のアナウンス。';
+const NEWS_DESCRIPTION = 'napochaan のお知らせ。DJ・VJ の出演情報、出演依頼の受付、制作物の公開やイベントのアナウンスをまとめています。';
 const NEWS_FEED = { url: '/news/rss.xml', title: 'napochaan — news' };
 
 export const newsIndexMetadata: Metadata = resolveSectionMetadata({

@@ -7,7 +7,7 @@ import type { Metadata } from '@utils/seo/metadata';
 
 // Ports of the works routes' `generateMetadata`.
 
-const WORKS_DESCRIPTION = '制作物のアーカイブ — 開発・VRChat・映像・グラフィック。';
+const WORKS_DESCRIPTION = 'napochaan の制作実績(works)。Web サイト・アプリ開発、VRChat ワールドやギミック、VJ・映像、フライヤーなどのグラフィック制作をまとめたアーカイブです。';
 const WORKS_FEED = { url: '/works/rss.xml', title: 'napochaan — works' };
 
 export const worksIndexMetadata: Metadata = resolveSectionMetadata({

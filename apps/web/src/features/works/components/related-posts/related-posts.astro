@@ -1,0 +1,35 @@
+---
+// Blog posts that link to this work ("関連する記事"). `data-link-location="related-blog"`
+// makes the internal_link_click tracking attribute its clicks to this rail.
+import { Link } from '@components/link';
+import { link } from '@styled/recipes';
+import { clsx } from '@utils/clsx';
+
+import * as s from '../related-works/styles.css';
+
+type RelatedPost = { id: string; slug: string; title: string; date: string };
+
+type Props = {
+  posts: readonly RelatedPost[];
+};
+
+const { posts } = Astro.props;
+---
+
+<section class={s.root} aria-labelledby="related-posts-heading" data-link-location="related-blog">
+  <h2 id="related-posts-heading" class={s.heading}>関連する記事</h2>
+  <ul class={s.list}>
+    {
+      posts.map((post) => (
+        <li>
+          <Link href={`/blog/${post.slug}`} className={clsx(s.item, 'group')} tone="inherit" underline={false}>
+            <span class={s.body}>
+              <span class={clsx(link({ tone: 'accent', underline: true, hideOutsideFocusRing: true }), s.title)}>{post.title}</span>
+              <span class={s.type}>{post.date}</span>
+            </span>
+          </Link>
+        </li>
+      ))
+    }
+  </ul>
+</section>

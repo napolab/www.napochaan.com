@@ -7,7 +7,7 @@ import type { Metadata } from '@utils/seo/metadata';
 
 // Ports of the blog routes' `generateMetadata`.
 
-const BLOG_DESCRIPTION = '記事 — プログラミング・DJ・VJ についての覚え書き。';
+const BLOG_DESCRIPTION = 'napochaan のブログ。VJ ソフトの自作、DJ・VJ の現場の話、TypeScript・Cloudflare・WebGPU などのプログラミングの覚え書きを書いています。';
 const BLOG_FEED = { url: '/blog/rss.xml', title: 'napochaan — blog' };
 
 export const blogIndexMetadata: Metadata = resolveSectionMetadata({

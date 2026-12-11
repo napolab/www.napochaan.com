@@ -8,6 +8,9 @@ type Feed = {
 export type ResolveSectionMetadataArgs = {
   // Bare document title; the root `%s — napochaan` template appends the suffix.
   docTitle: string;
+  // Full <title> / og:title used verbatim (the site suffix is not appended). docTitle
+  // still names the breadcrumb step.
+  absoluteTitle?: string;
   description?: string;
   // Canonical path, reused as the relative og:url (resolved via metadataBase).
   path: string;
@@ -43,11 +46,11 @@ const buildAlternates = (args: ResolveSectionMetadataArgs): Metadata['alternates
 // Twitter card. Unlike detail pages (resolve-detail-metadata) there is no per-record
 // content, so the OG image is always the site default card. Pure.
 export const resolveSectionMetadata = (args: ResolveSectionMetadataArgs): Metadata => {
-  const displayTitle = `${args.docTitle}${SUFFIX}`;
+  const displayTitle = args.absoluteTitle ?? `${args.docTitle}${SUFFIX}`;
   const image = args.image ?? DEFAULT_IMAGE;
 
   return {
-    title: args.docTitle,
+    title: args.absoluteTitle === undefined ? args.docTitle : { absolute: args.absoluteTitle },
     description: args.description,
     alternates: buildAlternates(args),
     ...(args.breadcrumb === true

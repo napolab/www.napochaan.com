@@ -56,7 +56,9 @@ describe('buildLLMsTxt', () => {
   it('links the privacy policy in the About section', () => {
     const text = buildLLMsTxt({ baseUrl, news, blog, works, profile });
     const about = text.slice(text.indexOf('## About'), text.indexOf('## Works'));
-    expect(about).toContain(`- [privacy policy](${baseUrl}/privacy): このサイトで受け取る情報と、その使いみち。`);
+    expect(about).toContain(
+      `- [privacy policy](${baseUrl}/privacy): napochaan.com のプライバシーポリシー。お問い合わせフォームで受け取る情報と使いみち、利用している外部サービス(Cloudflare Turnstile・Resend・Discord・Cloudflare Web Analytics)、Cookie について。`,
+    );
   });
 
   it('links the three rss feeds in the Feeds section', () => {

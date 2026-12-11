@@ -8,15 +8,22 @@ import { worksIndexMetadata } from '../../features/works/metadata';
 import * as s from '../../features/shared/styles.css';
 import SiteLayout from '../../layouts/site-layout.astro';
 import { buildLinkHeader } from '@utils/seo/link-header';
+import { withCollectionPage } from '@utils/seo/with-collection-page';
 
 const page = await loadWorksList(1);
 if (page === undefined) return Astro.rewrite('/404');
 
+const metadata = withCollectionPage(
+  worksIndexMetadata,
+  'works',
+  page.works.map((work) => ({ name: work.title, path: `/works/${work.slug}` })),
+);
+
 // RFC 8288 discovery links; set here, not in the layout (see @utils/seo/link-header).
-Astro.response.headers.set('Link', buildLinkHeader(worksIndexMetadata));
+Astro.response.headers.set('Link', buildLinkHeader(metadata));
 ---
 
-<SiteLayout metadata={worksIndexMetadata}>
+<SiteLayout metadata={metadata}>
   <main id="main-content" class={s.main}>
     <WorksList page={page} />
   </main>

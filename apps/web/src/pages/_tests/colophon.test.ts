@@ -6,6 +6,7 @@ import post2126591228733177925 from '@utils/x-embed/reserve/fixtures/21265912287
 import ColophonPage from '../colophon.astro';
 import { colophon } from '../../features/colophon/content';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 import { stubXSyndication } from '../../test-utils/x-syndication';
 
@@ -23,6 +24,16 @@ afterEach(() => {
 const render = async (): Promise<string> => (await renderPage(ColophonPage, '/colophon')).text();
 
 describe('/colophon', () => {
+  it('emits a BreadcrumbList', async () => {
+    const nodes = jsonLDOf(await render());
+    expect(nodes).toContainEqual(
+      expect.objectContaining({
+        '@type': 'BreadcrumbList',
+        itemListElement: [expect.objectContaining({ name: 'home' }), expect.objectContaining({ name: 'colophon', item: 'http://localhost:8788/colophon' })],
+      }),
+    );
+  });
+
   it('titles the page from the colophon content', async () => {
     const html = await render();
     expect(html).toContain('<title>colophon — napochaan</title>');
