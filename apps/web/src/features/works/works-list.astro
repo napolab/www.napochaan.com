@@ -8,6 +8,7 @@ import { FeedLink } from '@components/feed-link';
 import PageHeader from '@components/page-header/page-header.astro';
 import { Pagination } from '@components/pagination';
 
+import ContactCta from '../shared/contact-cta.astro';
 import WorksArchive from './components/works-archive/works-archive.astro';
 import { worksPageHref } from './lib/paginate-works';
 import { toWorkCard } from './work-card';
@@ -26,3 +27,4 @@ const crumbs = [{ href: '/', label: 'home' }, { label: 'works' }];
 <FeedLink href="/works/rss.xml" label="works の RSS フィード" />
 <WorksArchive works={page.works.map(toWorkCard)} />
 {page.totalPages > 1 && <Pagination currentPage={page.current} totalPages={page.totalPages} href={worksPageHref} />}
+<ContactCta variant="work" location="works_index_cta" />

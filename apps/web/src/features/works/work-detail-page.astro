@@ -29,6 +29,8 @@ const crumbs = [{ href: '/', label: 'home' }, { href: '/works', label: 'works' }
 
 <PageHeader title={work.title} breadcrumbs={crumbs} titleTracking="tight" />
 <WorkDetail work={work} url={url} />
+<hr class={styles.divider} />
+<ContactCta variant="work" />
 {
   related.length > 0 && (
     <>
@@ -45,7 +47,5 @@ const crumbs = [{ href: '/', label: 'home' }, { href: '/works', label: 'works' }
     </>
   )
 }
-<hr class={styles.divider} />
-<ContactCta />
 <ShareBar url={url} title={work.title} />
 <AdjacentNav prev={toWorkLink(adjacent.prev)} next={toWorkLink(adjacent.next)} />

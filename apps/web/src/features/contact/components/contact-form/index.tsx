@@ -2,14 +2,17 @@
 
 import { Turnstile } from '@marsidev/react-turnstile';
 import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
-import { Form } from 'react-aria-components';
+import { Form, Label, Radio, RadioGroup } from 'react-aria-components';
 
 import { Button } from '@components/button';
 import { TextArea } from '@components/text-area';
 import { TextField } from '@components/text-field';
 
 import { initialContactState } from '../../state';
+import { CONTACT_TOPICS, parseTopic, placeholderFor, readTopicFromSearch } from '../../topics';
 import { submitContactForm } from './submit';
+
+import type { ContactTopic } from '../../topics';
 import * as styles from './styles.css';
 
 // 'auto' follows the visitor's color-scheme; 'flexible' lets the widget fill the form column.
@@ -55,6 +58,14 @@ export const ContactForm = ({ turnstileSiteKey }: ContactFormProps) => {
   // go out without one; pressing it first just engages the form and mounts the widget.
   const engage = useCallback(() => setIsEngaged(true), []);
   const formRef = useRef<HTMLFormElement>(null);
+  // Starts unselected on both server and first client render (no hydration mismatch), then
+  // takes `?topic=` after mount. Only the placeholder depends on it, so nothing shifts.
+  const [topic, setTopic] = useState<ContactTopic>();
+  const handleTopicChange = useCallback((value: string) => setTopic(parseTopic(value)), []);
+
+  useEffect(() => {
+    setTopic(readTopicFromSearch(window.location.search));
+  }, []);
 
   // RAC's <Form> takes no focus / pointer props, so listen on the element itself
   // (`focusin` bubbles, unlike `focus`). The form is absent after success; the effect
@@ -88,7 +99,17 @@ export const ContactForm = ({ turnstileSiteKey }: ContactFormProps) => {
       ) : null}
       <TextField name="name" label="name / お名前" isRequired autoComplete="name" defaultValue={state.values?.name} />
       <TextField name="email" type="email" label="email / 返信先" isRequired autoComplete="email" defaultValue={state.values?.email} />
-      <TextArea name="message" rows={6} label="message / 本文" isRequired defaultValue={state.values?.message} />
+      <RadioGroup value={topic ?? ''} onChange={handleTopicChange} orientation="horizontal" className={styles.topics}>
+        <Label className={styles.topicsLabel}>topic / ご相談の種類</Label>
+        <div className={styles.topicList}>
+          {CONTACT_TOPICS.map((entry) => (
+            <Radio key={entry.value} value={entry.value} className={styles.topic}>
+              {entry.label}
+            </Radio>
+          ))}
+        </div>
+      </RadioGroup>
+      <TextArea name="message" rows={6} label="message / 本文" isRequired defaultValue={state.values?.message} placeholder={placeholderFor(topic)} />
       <TurnstileField key={state.attempt} siteKey={turnstileSiteKey} isPending={isPending} isEngaged={isEngaged} />
     </Form>
   );

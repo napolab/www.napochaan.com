@@ -6,10 +6,12 @@
 // to the `submitContact` Astro Action (`/_actions/*`, never cached).
 import ContactList from '@components/contact-list/contact-list.astro';
 import PageHeader from '@components/page-header/page-header.astro';
+import { Link } from '@components/link';
 import { SectionHeading } from '@components/section-heading';
 import { getRequestContext } from '@lib/request-context';
 
 import { ContactFormIsland } from '../features/contact/components/contact-form/island';
+import { BOOKING_DM_URL } from '../features/news/components/booking-cta/booking';
 import { directContacts } from '../features/contact/contacts';
 import { contactMetadata } from '../features/contact/metadata';
 import * as s from '../features/contact/styles.css';
@@ -30,6 +32,10 @@ Astro.response.headers.set('Link', buildLinkHeader(contactMetadata));
     <div class={s.grid}>
       <section class={s.formCell}>
         <SectionHeading no="01" more="// メッセージ">message</SectionHeading>
+        <div class={s.reassure}>
+          <p class={s.reassureLine}>ざっくりした相談ベースでも大丈夫です。</p>
+          <p class={s.reassureLine}>DJ・VJ の急ぎのブッキングは <Link href={BOOKING_DM_URL} tone="accent" underline target="_blank" rel="noopener noreferrer" data-booking-dm>X の DM ↗</Link> でも受け付けています。</p>
+        </div>
         <ContactFormIsland client:load pathname={pathname} props={{ turnstileSiteKey: TURNSTILE_SITE_KEY }} />
       </section>
       <aside class={s.directCell}>

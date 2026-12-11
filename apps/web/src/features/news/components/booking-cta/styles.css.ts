@@ -13,3 +13,12 @@ export const note = css({
   color: 'fg.muted',
   margin: '0',
 });
+
+// Secondary route for visitors without X; sits on its own line under the DM button.
+export const alt = css({
+  flexBasis: 'full',
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  color: 'fg.muted',
+  margin: '0',
+});
