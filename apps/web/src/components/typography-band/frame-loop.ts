@@ -14,7 +14,9 @@ export const smoothLag = (elapsedMs: number): number => {
 };
 
 // Starts immediately (the first frame's delta is measured from now) and returns a
-// synchronous stop — safe to call from inside `onFrame` itself.
+// synchronous stop — safe to call from inside `onFrame` itself. The loop pauses while
+// the tab is hidden (no rAF is requested at all) and resumes, with a fresh time base,
+// when it becomes visible again.
 export const startFrameLoop = (onFrame: (deltaMs: number) => void): (() => void) => {
   const state = { last: performance.now(), id: 0 };
 
@@ -27,9 +29,19 @@ export const startFrameLoop = (onFrame: (deltaMs: number) => void): (() => void)
     state.id = requestAnimationFrame(frame);
     onFrame(delta);
   };
-  state.id = requestAnimationFrame(frame);
+
+  const onVisibilityChange = () => {
+    cancelAnimationFrame(state.id);
+    if (document.hidden) return;
+    state.last = performance.now();
+    state.id = requestAnimationFrame(frame);
+  };
+
+  if (!document.hidden) state.id = requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   return () => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     cancelAnimationFrame(state.id);
   };
 };
