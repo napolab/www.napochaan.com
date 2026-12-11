@@ -1,6 +1,7 @@
 import { prefersReducedMotion, subscribeReducedMotion } from '@utils/prefers-reduced-motion';
 
 import { bindBand } from './bind-band';
+import { whenIdleAfterLoad } from './idle-after-load';
 
 import type { BandTracks } from './bind-band';
 
@@ -34,6 +35,7 @@ const resolveTracks = (element: HTMLElement): BandTracks | null => {
 
 export class TypographyBandElement extends HTMLElement {
   #dispose: (() => void) | undefined;
+  #cancelPending: (() => void) | undefined;
   #unsubscribe: (() => void) | undefined;
 
   connectedCallback() {
@@ -61,13 +63,25 @@ export class TypographyBandElement extends HTMLElement {
       this.#stop();
       return;
     }
-    if (this.#dispose !== undefined) return;
+    if (this.#dispose !== undefined || this.#cancelPending !== undefined) return;
+    // The bands paint statically (transform 0) from the server markup; the drift only
+    // starts after load + idle so it never competes with LCP / TBT.
+    this.#cancelPending = whenIdleAfterLoad(() => {
+      this.#cancelPending = undefined;
+      this.#bind();
+    });
+  }
+
+  #bind() {
+    if (!this.isConnected || prefersReducedMotion()) return;
     const tracks = resolveTracks(this);
     if (tracks === null) return;
     this.#dispose = bindBand(tracks);
   }
 
   #stop() {
+    this.#cancelPending?.();
+    this.#cancelPending = undefined;
     this.#dispose?.();
     this.#dispose = undefined;
   }

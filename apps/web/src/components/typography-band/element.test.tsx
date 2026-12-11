@@ -70,6 +70,33 @@ describe('<typography-band>', () => {
     expect(loadGsap).not.toHaveBeenCalled();
   });
 
+  // The band must not compete with LCP / TBT: nothing binds until load + idle.
+  it('defers binding until after load, leaving the tracks static until then', async () => {
+    const scrollListeners = spyScrollListeners();
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const { element } = mount();
+    await flush(300);
+    expect(scrollListeners()).toBe(0);
+    expect(firstTrack(element).style.transform).toBe('');
+
+    window.dispatchEvent(new Event('load'));
+    await expect.poll(() => scrollListeners(), { timeout: 3000 }).toBeGreaterThan(0);
+    await expect.poll(() => firstTrack(element).style.transform, { timeout: 3000 }).toMatch(/translate/);
+  });
+
+  it('does not bind when removed before the deferred start fires', async () => {
+    const scrollListeners = spyScrollListeners();
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const { element } = mount();
+    await flush();
+    element.remove();
+    await flush();
+    window.dispatchEvent(new Event('load'));
+    await flush(300);
+
+    expect(scrollListeners()).toBe(0);
+  });
+
   // The page-level bug this element fixes: the React island's first (hydration) effect
   // saw the server snapshot reduced=false and bound the band on every page.
   it('binds nothing while reduced motion is on, and starts once it is turned off', async () => {

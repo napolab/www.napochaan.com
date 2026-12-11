@@ -79,4 +79,51 @@ describe('startFrameLoop', () => {
     expect(onFrame).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  const setHidden = (hidden: boolean) => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  it('pauses while the document is hidden and resumes with a fresh time base', () => {
+    const onFrame = vi.fn<(deltaMs: number) => void>();
+    const stop = startFrameLoop(onFrame);
+    vi.advanceTimersToNextFrame();
+    expect(onFrame).toHaveBeenCalledTimes(1);
+
+    setHidden(true);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(5000);
+    expect(onFrame).toHaveBeenCalledTimes(1);
+
+    setHidden(false);
+    vi.advanceTimersToNextFrame();
+    expect(onFrame).toHaveBeenCalledTimes(2);
+    expect(onFrame.mock.calls.at(-1)?.[0]).toBeLessThanOrEqual(16);
+    stop();
+  });
+
+  it('does not request a frame when started hidden, and starts on visible', () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const onFrame = vi.fn<(deltaMs: number) => void>();
+    const stop = startFrameLoop(onFrame);
+    expect(vi.getTimerCount()).toBe(0);
+
+    setHidden(false);
+    vi.advanceTimersToNextFrame();
+    expect(onFrame).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('stops listening for visibility changes once stopped', () => {
+    const onFrame = vi.fn<(deltaMs: number) => void>();
+    const stop = startFrameLoop(onFrame);
+    stop();
+
+    setHidden(false);
+    vi.advanceTimersByTime(1000);
+
+    expect(onFrame).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
