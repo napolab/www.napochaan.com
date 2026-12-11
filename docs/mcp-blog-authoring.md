@@ -110,6 +110,15 @@ claude.ai の Web / モバイルの直結コネクタ(`https://cms.napochaan.com
 - `update_gallery` は指定したフィールドだけを draft version として保存する。`caption` / `alt` は `null` で消せる。公開版への反映は `publish_gallery` が必要
 - `delete_gallery` はハード削除で復元できない
 
+## home(トップページのコピー)入稿
+
+トップページ `/` の Hero(`kicker` / `name` / `lead` / `sub`)と `$ whoami`(`skills` / `now` / `likes` / `wants` / `statement`)は `home` global(単一ドキュメント)で、MCP からは `get_home` / `update_home` の 2 つで編集できる。
+
+- `get_home` は全フィールドを返す(`skills` は `string[]`)。`status` は最新の編集が `draft` か `published` か。admin で未保存の項目は web が表示する built-in default を実効値として返す
+- `update_home` は指定したフィールドだけを変え、未指定は現在値のまま。draft では止まらず**保存と同時に公開**する。`skills` は配列全体の置き換え。`statement` を空文字にすると `$ whoami` 下の段落が消える
+- 公開時に global の `afterChange` hook が web のキャッシュ全体を purge するので `/` にすぐ反映される(`publish_*` 相当の別ツールは無い)
+- フィールドを 1 つも渡さない呼び出しは reject される
+
 ## アクセス失効(漏洩時)
 
 認可は Access 側にあるので、KV の grant / token を消す手順は無い（`OAUTH_KV` は廃止）。恒久的に効く順に:

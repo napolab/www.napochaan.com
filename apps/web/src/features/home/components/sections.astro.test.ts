@@ -18,10 +18,31 @@ describe('home sections (.astro)', () => {
   it('Hero: wordmark, lead and the three link buttons; hydrates nothing (EchoText / TypewriterText are custom elements, link buttons are static)', async () => {
     const html = await renderComponent(Hero);
     expect(html).toContain('napochaan');
-    expect(html).toMatch(/<blockquote [^>]*>[\s\S]*見たことのない楽しいことを/);
+    expect(html).toMatch(/<blockquote [^>]*>[\s\S]*さまざまな「破壊」、承っております。/);
+    expect(html).toContain('// おそろしき、なんでも屋 — engineer / DJ / VJ');
+    expect(html).toContain('も～っと！ドパガキ！！！！！！！！！！！！！！(11期)');
     for (const href of ['/about', '/works', '/contact']) expect(html).toContain(`href="${href}"`);
     expect(islandsOf(html)).toEqual([]);
     expect(leafElementsOf(html)).toEqual(['echo-text', 'typewriter-text']);
+  });
+
+  it('Hero: renders the copy passed in', async () => {
+    const html = await renderComponent(Hero, { props: { kicker: 'KK', name: 'nnn', lead: 'LL', sub: 'SS' } });
+    for (const text of ['KK', 'nnn', 'LL', 'SS']) expect(html).toContain(text);
+    expect(html).not.toContain('さまざまな「破壊」');
+  });
+
+  it('AboutWhoami: renders the statement below the rows, and omits it when empty', async () => {
+    const props = { id: 'about', skills: ['a'], now: 'n', likes: 'l', wants: 'w' };
+    const withStatement = await renderComponent(AboutWhoami, { props: { ...props, statement: 'まるごと一文' } });
+    expect(withStatement).toMatch(/<p [^>]*>まるごと一文<\/p>/);
+    expect(withStatement.indexOf('まるごと一文')).toBeGreaterThan(withStatement.indexOf('wants'));
+    const prefix = withStatement.slice(0, withStatement.indexOf('まるごと一文'));
+    expect(prefix.split('<p ').length - 1).toBe(6);
+    for (const statement of ['', undefined]) {
+      const html = await renderComponent(AboutWhoami, { props: { ...props, statement } });
+      expect(html.split('<p ').length - 1).toBe(5);
+    }
   });
 
   it('AboutWhoami: whoami rows under the "about" heading; nothing hydrates (the more-link label is a <scramble-text> element)', async () => {

@@ -11,14 +11,16 @@ import TypewriterText from '@components/typewriter-text/typewriter-text.astro';
 import BookingLink from '../../../shared/booking-link.astro';
 import * as styles from './styles.css';
 
+import { homeCopyDefaults } from '../../home-copy-defaults';
+
 type Props = {
+  kicker?: string;
   name?: string;
   lead?: string;
+  sub?: string;
 };
 
-const SUB =
-  'そのまま伝わるより、少し解釈が変わって届いてほしくて。コードも映像も音も、そのための道具。あなたの一部をください、ぼくのすべてをあげるので。';
-const { name = 'napochaan', lead = '見たことのない楽しいことを、持てる技術ぜんぶで。' } = Astro.props;
+const { kicker = homeCopyDefaults.kicker, name = homeCopyDefaults.name, lead = homeCopyDefaults.lead, sub = homeCopyDefaults.sub } = Astro.props;
 const buttons = [
   { variant: 'solid', href: '/about', label: 'enter →' },
   { variant: 'outline', href: '/works', label: 'works' },
@@ -28,10 +30,10 @@ const buttons = [
 
 <header class={styles.root} data-link-location="home_hero">
   <SystemAnnotation tone="accent" className={styles.annotationStart}>5470009</SystemAnnotation>
-  <p class={styles.kicker}>// おそろしき、なんでも屋 — engineer / DJ / VJ</p>
+  <p class={styles.kicker}>{kicker}</p>
   <EchoText text={name} />
   <blockquote class={styles.lead}><TypewriterText text={lead} /></blockquote>
-  <p class={styles.sub}>{SUB}</p>
+  <p class={styles.sub}>{sub}</p>
   <div class={styles.buttons}>
     {buttons.map((button) => <LinkButton variant={button.variant} href={button.href}>{button.label}</LinkButton>)}
   </div>

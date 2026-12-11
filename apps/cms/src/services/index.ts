@@ -1,6 +1,7 @@
 import { withPayload } from '../rpc/local-payload';
 import { createBlogService } from './blog';
 import { createGalleryService } from './gallery';
+import { createHomeService } from './home';
 import { createLogsService } from './logs';
 import { createMediaService } from './media';
 import { createNewsService } from './news';
@@ -23,6 +24,7 @@ export const createPayloadServices = (env: CloudflareEnv, ctx: ExecutionContext)
     gallery: createGalleryService(run),
     logs: createLogsService(run),
     profile: createProfileService(run),
+    home: createHomeService(run),
     media: createMediaService(env.R2),
     preview: createPreviewService(env.PREVIEW_SECRET),
   };

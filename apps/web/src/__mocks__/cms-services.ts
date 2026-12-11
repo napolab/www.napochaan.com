@@ -1,6 +1,6 @@
 import { createApp } from '@napochaan/cms-api/app';
 
-import type { CMSServices, GalleryPhotoDTO, LogManualItemDTO, NewsItemDTO, PostDTO, ProfileDTO, WorkRowDTO } from '@napochaan/cms-api/services';
+import type { CMSServices, GalleryPhotoDTO, HomeDTO, LogManualItemDTO, NewsItemDTO, PostDTO, ProfileDTO, WorkRowDTO } from '@napochaan/cms-api/services';
 
 // In-memory `CMSServices` for tests. Lookups match by slug / id against the
 // fixtures; `preview.verify` accepts only FAKE_PREVIEW_SECRET.
@@ -11,6 +11,7 @@ export const fakeNewsItem: NewsItemDTO = { id: 'n1', slug: 'n', date: '2026-01-0
 export const fakeWorkRow: WorkRowDTO = { id: 'w1', slug: 'w', no: '01', title: 'Work W', type: 'app', year: 2026 };
 export const fakeGalleryPhoto: GalleryPhotoDTO = { id: 'g1', src: '/g.png', width: 4, height: 3, alt: 'a' };
 export const fakeLogManualItem: LogManualItemDTO = { id: 'l1', title: 'Log L', date: '2026-01-01', meta: 'm' };
+export const fakeHome: HomeDTO = { kicker: 'k', name: 'n', lead: 'l', sub: 's', skills: ['Hono'], now: 'now', likes: 'likes', wants: 'wants', statement: 'st' };
 export const fakeProfile: ProfileDTO = { name: 'naporitan', aka: 'napochaan', now: 'x', team: 't', tagline: 'tg', love: [], skillGroups: [], contacts: [] };
 
 export const createFakeCMSServices = (overrides: Partial<CMSServices> = {}): CMSServices => ({
@@ -33,6 +34,7 @@ export const createFakeCMSServices = (overrides: Partial<CMSServices> = {}): CMS
   gallery: { list: async () => [fakeGalleryPhoto], draftList: async () => [fakeGalleryPhoto] },
   logs: { list: async () => [fakeLogManualItem], draftList: async () => [fakeLogManualItem] },
   profile: { get: async () => fakeProfile },
+  home: { get: async () => fakeHome },
   media: { file: async () => undefined },
   preview: { verify: (secret) => secret === FAKE_PREVIEW_SECRET },
   ...overrides,

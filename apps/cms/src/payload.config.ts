@@ -18,6 +18,7 @@ import { Media } from './collections/media';
 import { News } from './collections/news';
 import { Users } from './collections/users';
 import { Works } from './collections/works';
+import { Home } from './globals/home';
 import { Profile } from './globals/profile';
 import { createPreviewURLFactory, draftPreviewRoute } from './lib/payload/create-preview-url-factory';
 import { resolveAllowedOrigins } from './lib/payload/resolve-allowed-origins';
@@ -155,7 +156,7 @@ export default buildConfig({
   cors: allowedOrigins,
   csrf: allowedOrigins,
   collections: [Users, Media, News, Works, Blog, Gallery, Logs],
-  globals: [Profile],
+  globals: [Profile, Home],
   editor: lexicalEditor({ features: blogEditorFeatures }),
   secret,
   typescript: {
