@@ -64,6 +64,18 @@ describe('publishInternalLinkClick', () => {
     publishInternalLinkClick(host, { target: document.getElementById(id) });
   };
 
+  it.each(['contact_cta', 'about_cta', 'works_index_cta', 'booking_cta', 'footer'])('attributes a link inside %s to that region', (location) => {
+    const zaraz = fakeZaraz();
+    click({ zaraz }, `<section data-link-location="${location}"><p><a id="a" href="/contact?topic=work">contact →</a></p></section>`);
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/contact?topic=work', link_location: location, link_text: 'contact →' });
+  });
+
+  it('does not count the external X DM link as an internal click', () => {
+    const zaraz = fakeZaraz();
+    click({ zaraz }, '<div data-link-location="booking_cta"><a id="a" href="https://x.com/messages/compose?recipient_id=1" target="_blank" data-booking-dm>dm</a></div>');
+    expect(zaraz.track).not.toHaveBeenCalled();
+  });
+
   it('tracks a same-origin link inside a tagged region', () => {
     const zaraz = fakeZaraz();
     click({ zaraz }, '<nav data-link-location="header"><a id="a" href="/works?x=1#top">  works  </a></nav>');

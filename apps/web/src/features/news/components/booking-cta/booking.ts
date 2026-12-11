@@ -5,3 +5,6 @@ export const BOOKING_DM_URL = 'https://x.com/messages/compose?recipient_id=10600
 export const BOOKING_NEWS_PATH = `/news/${BOOKING_NEWS_SLUG}`;
 
 export const isBookingNews = (slug: string): boolean => slug === BOOKING_NEWS_SLUG;
+
+// The contact form with the booking topic pre-selected: the non-X route to the same request.
+export const BOOKING_FORM_PATH = '/contact?topic=booking';

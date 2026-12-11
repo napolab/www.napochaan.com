@@ -2,12 +2,14 @@
 // DM button shown above the body of the booking announcement only (see ./booking.ts).
 // `data-booking-dm` is the hook the Zaraz click trigger selects (`a[data-booking-dm]`).
 import { Button } from '@components/button';
+import { Link } from '@components/link';
 
-import { BOOKING_DM_URL } from './booking';
+import { BOOKING_DM_URL, BOOKING_FORM_PATH } from './booking';
 import * as s from './styles.css';
 ---
 
 <div class={s.root} data-link-location="booking_cta">
   <Button type="link" variant="solid" href={BOOKING_DM_URL} target="_blank" rel="noopener noreferrer" data-booking-dm>X の DM で依頼する ↗</Button>
   <p class={s.note}>DM でご連絡ください(ギャラ・条件は記事の下に記載)</p>
+  <p class={s.alt}><span aria-hidden="true">// </span>X を使っていない方・メールでのご相談は<Link href={BOOKING_FORM_PATH} tone="accent" underline>こちら →</Link></p>
 </div>
