@@ -36,3 +36,11 @@ export const tocCol = css({
   position: { desktop: 'sticky' },
   top: { desktop: '[calc(var(--band-top) + token(spacing.6))]' },
 });
+
+export const divider = css({
+  border: 'none',
+  borderTopWidth: 'hairline',
+  borderTopStyle: 'solid',
+  borderTopColor: 'border.default',
+  margin: '0',
+});

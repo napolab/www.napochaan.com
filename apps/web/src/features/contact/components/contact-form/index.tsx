@@ -1,7 +1,7 @@
 'use client';
 
 import { Turnstile } from '@marsidev/react-turnstile';
-import { useActionState, useCallback, useState } from 'react';
+import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { Form } from 'react-aria-components';
 
 import { Button } from '@components/button';
@@ -18,18 +18,20 @@ const TURNSTILE_OPTIONS = { theme: 'auto', size: 'flexible' } as const;
 type TurnstileFieldProps = {
   siteKey: string;
   isPending: boolean;
+  // The widget (and its ~2MB script) mounts only once the visitor engages with the form.
+  isEngaged: boolean;
 };
 
 // Owns the verification token and the submit control together so a remount
 // (keyed on the action's attempt count) clears a spent token and disables submit
 // until the fresh challenge is solved.
-const TurnstileField = ({ siteKey, isPending }: TurnstileFieldProps) => {
+const TurnstileField = ({ siteKey, isPending, isEngaged }: TurnstileFieldProps) => {
   const [token, setToken] = useState<string>();
   const clearToken = useCallback(() => setToken(undefined), []);
 
   return (
     <>
-      <Turnstile siteKey={siteKey} onSuccess={setToken} onError={clearToken} onExpire={clearToken} options={TURNSTILE_OPTIONS} className={styles.turnstile} />
+      {isEngaged ? <Turnstile siteKey={siteKey} onSuccess={setToken} onError={clearToken} onExpire={clearToken} options={TURNSTILE_OPTIONS} className={styles.turnstile} /> : null}
       <div className={styles.actions}>
         <Button type="submit" isDisabled={isPending || token === undefined}>
           {isPending ? '送信中…' : '送信 →'}
@@ -47,6 +49,27 @@ type ContactFormProps = {
 // submitting through the `submitContact` Astro Action instead of a Server Action.
 export const ContactForm = ({ turnstileSiteKey }: ContactFormProps) => {
   const [state, formAction, isPending] = useActionState(submitContactForm, initialContactState);
+  const [isEngaged, setIsEngaged] = useState(false);
+  // Same first-touch moment the contact_form_start tracker listens for (focus / pointer
+  // within the form). Submit stays disabled until a token exists, so a submit can never
+  // go out without one; pressing it first just engages the form and mounts the widget.
+  const engage = useCallback(() => setIsEngaged(true), []);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // RAC's <Form> takes no focus / pointer props, so listen on the element itself
+  // (`focusin` bubbles, unlike `focus`). The form is absent after success; the effect
+  // re-binds whenever it (re)appears.
+  useEffect(() => {
+    const form = formRef.current;
+    if (form === null || isEngaged) return;
+    form.addEventListener('focusin', engage);
+    form.addEventListener('pointerdown', engage);
+
+    return () => {
+      form.removeEventListener('focusin', engage);
+      form.removeEventListener('pointerdown', engage);
+    };
+  }, [engage, isEngaged, state.status]);
 
   if (state.status === 'success') {
     return (
@@ -57,7 +80,7 @@ export const ContactForm = ({ turnstileSiteKey }: ContactFormProps) => {
   }
 
   return (
-    <Form action={formAction} data-form-name="contact" validationErrors={state.fieldErrors} className={styles.form}>
+    <Form action={formAction} data-form-name="contact" validationErrors={state.fieldErrors} className={styles.form} ref={formRef}>
       {state.status === 'error' && state.message !== undefined ? (
         <p role="alert" className={styles.formError}>
           {state.message}
@@ -66,7 +89,7 @@ export const ContactForm = ({ turnstileSiteKey }: ContactFormProps) => {
       <TextField name="name" label="name / お名前" isRequired autoComplete="name" defaultValue={state.values?.name} />
       <TextField name="email" type="email" label="email / 返信先" isRequired autoComplete="email" defaultValue={state.values?.email} />
       <TextArea name="message" rows={6} label="message / 本文" isRequired defaultValue={state.values?.message} />
-      <TurnstileField key={state.attempt} siteKey={turnstileSiteKey} isPending={isPending} />
+      <TurnstileField key={state.attempt} siteKey={turnstileSiteKey} isPending={isPending} isEngaged={isEngaged} />
     </Form>
   );
 };

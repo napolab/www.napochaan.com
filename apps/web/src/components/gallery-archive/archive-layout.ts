@@ -18,6 +18,15 @@ import type { CSSProperties } from 'react';
 // the layout needs no measurement and never shifts.
 const COLUMN_COUNTS = [2, 3, 4] as const;
 
+// Cells loaded eagerly with high fetch priority: the first row of the widest layout (4
+// columns) is what the first viewport shows; on phones (2 columns) the extra two sit just
+// below the fold, which is an acceptable trade for a reliable LCP candidate.
+export const ARCHIVE_PRIORITY_COUNT = 4;
+
+// Grid thumbnails are small and cover-cropped, so they tolerate heavier compression than
+// the lightbox's full view (which keeps the default quality).
+export const ARCHIVE_IMAGE_QUALITY = 60;
+
 export const ARCHIVE_BLUR_OPTIONS = { blur: 10, width: 32, quality: 30 } as const;
 
 // Horizontal gutters of the site-shell `stage` around the content box: band (24px) +
@@ -41,7 +50,7 @@ export const archiveImageSizes = (span: number): string => {
   ].join(', ');
 };
 
-export type ArchiveCell = { photo: GalleryPhoto; style: CSSProperties; sizes: string };
+export type ArchiveCell = { photo: GalleryPhoto; style: CSSProperties; sizes: string; priority: boolean };
 export type ArchiveBlank = { key: string; blank: Blank; bp: number; index: number };
 export type ArchiveLayout = { rootStyle: CSSProperties; cells: ArchiveCell[]; blanks: ArchiveBlank[] };
 
@@ -81,10 +90,11 @@ export const galleryArchiveLayout = (photos: readonly GalleryPhoto[]): ArchiveLa
 
   return {
     rootStyle: totalVars(layouts.map((layout) => layout.result.totalHeight)),
-    cells: photos.map((photo) => ({
+    cells: photos.map((photo, index) => ({
       photo,
       style: cellVars(placementOf(photo.id, 0), placementOf(photo.id, 1), placementOf(photo.id, 2)),
       sizes: archiveImageSizes(spanForAspect(photo.width / photo.height)),
+      priority: index < ARCHIVE_PRIORITY_COUNT,
     })),
     blanks: layouts.flatMap((layout, bp) => layout.blanks.map((blank, index) => ({ key: `${bp}-${blank.id}`, blank, bp, index }))),
   };

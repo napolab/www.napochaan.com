@@ -14,6 +14,11 @@ describe('SiteFooter', () => {
     await expect.element(page.getByText(/napochaan/)).toBeInTheDocument();
   });
 
+  it('links to the contact page', async () => {
+    await render(<SiteFooter />);
+    await expect.element(page.getByRole('link', { name: 'contact' })).toHaveAttribute('href', '/contact');
+  });
+
   it('links to the colophon', async () => {
     await render(<SiteFooter />);
     await expect.element(page.getByRole('link', { name: 'colophon' })).toHaveAttribute('href', '/colophon');

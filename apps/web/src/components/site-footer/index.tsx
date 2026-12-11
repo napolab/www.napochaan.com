@@ -16,6 +16,10 @@ export const SiteFooter = ({ buildId }: Props) => {
         <span>© 2026 napochaan — graphic / digital</span>
         <span className={styles.status}>
           build {buildId ?? 'dev'} · <span className={styles.live}>life: running</span> ·{' '}
+          <Link href="/contact" tone="muted">
+            <ScrambleText>contact</ScrambleText>
+          </Link>{' '}
+          ·{' '}
           <Link href="/colophon" tone="muted">
             <ScrambleText>colophon</ScrambleText>
           </Link>{' '}

@@ -14,6 +14,15 @@ describe('Lightbox', () => {
     await expect.element(page.getByRole('button', { name: /flyer a/ })).toBeInTheDocument();
   });
 
+  it('falls back to a Japanese accessible name when the photo has no alt text', async () => {
+    await render(
+      <Lightbox src="/a.jpg" alt="" width={400} height={600} triggerClassName="t">
+        <img src="/a.jpg" alt="" />
+      </Lightbox>,
+    );
+    await expect.element(page.getByRole('button', { name: 'プレビューを開く' })).toBeInTheDocument();
+  });
+
   it('opens a dialog showing the full image when activated', async () => {
     await render(
       <Lightbox src="/a.jpg" alt="flyer a" width={400} height={600} triggerClassName="t">

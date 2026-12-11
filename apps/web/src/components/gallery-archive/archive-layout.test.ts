@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { archiveImageSizes, galleryArchiveLayout } from './archive-layout';
+import { ARCHIVE_PRIORITY_COUNT, archiveImageSizes, galleryArchiveLayout } from './archive-layout';
 
 import type { GalleryPhoto } from './index';
 
@@ -24,5 +24,12 @@ describe('galleryArchiveLayout', () => {
     const { cells } = galleryArchiveLayout([photo('portrait', 800, 1200), photo('wide', 1920, 1080)]);
 
     expect(cells.map((cell) => cell.sizes)).toEqual([archiveImageSizes(1), archiveImageSizes(2)]);
+  });
+
+  it('marks only the first cells as priority (eager + high fetch priority)', () => {
+    const photos = Array.from({ length: ARCHIVE_PRIORITY_COUNT + 2 }, (_, i) => photo(`p${i}`, 800, 1200));
+    const { cells } = galleryArchiveLayout(photos);
+
+    expect(cells.map((cell) => cell.priority)).toEqual([...photos.map((_, i) => i < ARCHIVE_PRIORITY_COUNT)]);
   });
 });
