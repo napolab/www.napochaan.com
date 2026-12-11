@@ -5,6 +5,7 @@ import NotFoundPage from '../404.astro';
 import NewsIndexPage from '../news/index.astro';
 import NewsPagedPage from '../news/page/[num].astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
@@ -15,10 +16,22 @@ const renderIndex = async (): Promise<string> => (await renderPage(NewsIndexPage
 const renderPaged = async (num: string): Promise<Response> => renderPage(NewsPagedPage, `/news/page/${num}`, { '/404': NotFoundPage }, { num });
 
 describe('/news', () => {
+  it('emits a CollectionPage with an ItemList next to the BreadcrumbList', async () => {
+    const nodes = jsonLDOf(await renderIndex());
+    expect(nodes).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
+    const page = nodes.find((node) => (node as { '@type'?: string })['@type'] === 'CollectionPage');
+    expect(page).toMatchObject({ name: 'news', url: 'http://localhost:8788/news', inLanguage: 'ja', isPartOf: { '@id': 'http://localhost:8788/#website' } });
+    const list = (page as { mainEntity: { itemListElement: { position: number; url: string }[] } }).mainEntity.itemListElement;
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.length).toBeLessThanOrEqual(50);
+    expect(list[0]).toMatchObject({ position: 1 });
+    expect(list[0]?.url).toMatch(/^http:\/\/localhost:8788\/news\//);
+  });
+
   it('titles the page and links its feed and markdown twin', async () => {
     const html = await renderIndex();
     expect(html).toContain('<title>news — napochaan</title>');
-    expect(html).toContain('<meta name="description" content="お知らせ — 制作・出演・公開のアナウンス。"');
+    expect(html).toContain('<meta name="description" content="napochaan のお知らせ。DJ・VJ の出演情報、出演依頼の受付、制作物の公開やイベントのアナウンスをまとめています。"');
     expect(html).toContain('<link rel="canonical" href="http://localhost:8788/news"');
     expect(html).toContain('<link rel="alternate" type="application/rss+xml" href="http://localhost:8788/news/rss.xml" title="napochaan — news"');
     expect(html).toContain('<link rel="alternate" type="text/markdown" href="http://localhost:8788/news.md"');

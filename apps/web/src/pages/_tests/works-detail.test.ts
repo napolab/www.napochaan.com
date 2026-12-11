@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical';
+
+import { blogFeed } from './blog-fixtures';
 import { findWorkFixture, worksFeed } from './works-fixtures';
 import NotFoundPage from '../404.astro';
 import WorkDetailPage from '../works/[slug].astro';
@@ -7,7 +10,13 @@ import { ORIGIN, renderPage } from '../../test-utils/astro-container';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf, mainLeafElementsOf } from '../../test-utils/island-parity';
 import { jsonLDOf } from '../../test-utils/json-ld';
 
+const linkingBody: SerializedEditorState = JSON.parse(
+  JSON.stringify({ root: { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'link', fields: { url: '/works/a.b' }, children: [{ type: 'text', text: 'x' }] }] }] } }),
+);
+const relatedBlogFeed = blogFeed.map((post) => (post.slug === 'a.b' ? { ...post, title: 'Making of Dotted', body: linkingBody } : post));
+
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
+vi.mock('@lib/cms/blog', () => ({ findBlogList: vi.fn(async () => relatedBlogFeed) }));
 vi.mock('@lib/cms/works', () => ({ findWorksList: vi.fn(async () => worksFeed), findWorkBySlug: vi.fn(findWorkFixture) }));
 
 const render = async (slug: string): Promise<Response> => {
@@ -54,11 +63,25 @@ describe('/works/[slug]', () => {
     expect(islands).not.toContain('AdjacentNavIsland');
   });
 
-  it('omits the related rail when no other work shares the type', async () => {
+  it('tops the related rail up with other works when none shares the type', async () => {
     const html = await (await render('work-52')).text();
     expect(html).toContain('support · 2025');
-    expect(html).not.toContain('related / 関連');
-    expect(html).not.toContain('aria-labelledby="related-heading"');
+    expect(html).toContain('related / 関連');
+    const region = html.match(/<section [^>]*data-link-location="related"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(region.match(/<a [^>]*data-scramble-host/g)).toHaveLength(3);
+  });
+
+  it('lists blog posts that link to the work in a related-blog region', async () => {
+    const html = await (await render('a.b')).text();
+    const region = html.match(/<section [^>]*data-link-location="related-blog"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(region).toContain('関連する記事');
+    expect(region).toContain('href="/blog/a.b"');
+    expect(region).toContain('Making of Dotted');
+  });
+
+  it('omits the related-blog region when no post points at the work', async () => {
+    const html = await (await render('work-2')).text();
+    expect(html).not.toContain('data-link-location="related-blog"');
   });
 
   it('answers 404 with the not-found page for an unknown slug', async () => {
@@ -85,7 +108,9 @@ describe('/works/[slug]', () => {
       inLanguage: 'ja',
       url: 'http://localhost:8788/works/a.b',
       image: 'http://localhost:8788/works/a.b/opengraph-image-apsyht',
-      author: { '@type': 'Person', name: 'napochaan', url: 'http://localhost:8788' },
+      author: { '@type': 'Person', '@id': 'http://localhost:8788/#person', name: 'napochaan', url: 'http://localhost:8788' },
+      publisher: { '@id': 'http://localhost:8788/#person' },
+      isPartOf: { '@id': 'http://localhost:8788/#website' },
     });
   });
 });

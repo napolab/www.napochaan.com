@@ -8,15 +8,26 @@ import { newsIndexMetadata } from '../../features/news/metadata';
 import * as s from '../../features/shared/styles.css';
 import SiteLayout from '../../layouts/site-layout.astro';
 import { buildLinkHeader } from '@utils/seo/link-header';
+import { withCollectionPage } from '@utils/seo/with-collection-page';
 
 const page = await loadNewsList(1);
 if (page === undefined) return Astro.rewrite('/404');
 
+// External-link news has no detail page, so only internal entries are listed.
+const metadata = withCollectionPage(
+  newsIndexMetadata,
+  'news',
+  page.groups
+    .flatMap((group) => group.items)
+    .filter((item) => item.url === undefined)
+    .map((item) => ({ name: item.title, path: `/news/${item.slug}` })),
+);
+
 // RFC 8288 discovery links; set here, not in the layout (see @utils/seo/link-header).
-Astro.response.headers.set('Link', buildLinkHeader(newsIndexMetadata));
+Astro.response.headers.set('Link', buildLinkHeader(metadata));
 ---
 
-<SiteLayout metadata={newsIndexMetadata}>
+<SiteLayout metadata={metadata}>
   <main id="main-content" class={s.main}>
     <NewsList page={page} />
   </main>

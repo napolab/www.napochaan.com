@@ -101,3 +101,13 @@ describe('resolveSectionMetadata breadcrumb', () => {
     ]);
   });
 });
+
+describe('resolveSectionMetadata — absoluteTitle', () => {
+  it('uses the title verbatim (no site suffix) for <title>, og and twitter, keeping the breadcrumb name', () => {
+    const metadata = resolveSectionMetadata({ docTitle: 'about', absoluteTitle: 'about — full title', path: '/about', breadcrumb: true });
+    expect(metadata.title).toEqual({ absolute: 'about — full title' });
+    expect(metadata.openGraph?.title).toBe('about — full title');
+    expect(metadata.twitter?.title).toBe('about — full title');
+    expect(metadata.breadcrumb?.[1]).toEqual({ name: 'about', path: '/about' });
+  });
+});

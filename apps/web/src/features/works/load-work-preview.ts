@@ -1,6 +1,8 @@
+import { findBlogList } from '@lib/cms/blog';
 import { findWorkDraftById, findWorksList } from '@lib/cms/works';
 
 import { adjacentWorks } from './lib/adjacent-works';
+import { relatedPosts } from './lib/related-posts';
 import { relatedWorks } from './lib/related-works';
 
 import type { WorkDetail } from './load-work-detail';
@@ -11,7 +13,7 @@ export const loadWorkPreview = async (id: string, previewSecret: string): Promis
   const work = await findWorkDraftById(id, previewSecret);
   if (work === undefined) return undefined;
 
-  const works = await findWorksList();
+  const [works, posts] = await Promise.all([findWorksList(), findBlogList()]);
 
-  return { work, adjacent: adjacentWorks(works, work.slug), related: relatedWorks(works, work) };
+  return { work, adjacent: adjacentWorks(works, work.slug), related: relatedWorks(works, work), relatedPosts: relatedPosts(posts, work) };
 };

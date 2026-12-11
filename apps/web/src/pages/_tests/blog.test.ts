@@ -5,6 +5,7 @@ import NotFoundPage from '../404.astro';
 import BlogIndexPage from '../blog/index.astro';
 import BlogPagedPage from '../blog/page/[num].astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 
 import type { Post } from '../../features/blog/post';
@@ -29,6 +30,14 @@ const renderPaged = async (num: string): Promise<Response> => {
 const mainOf = (html: string): string => html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 
 describe('/blog', () => {
+  it('emits a CollectionPage listing the first page of posts', async () => {
+    const page = jsonLDOf(await renderIndex()).find((node) => (node as { '@type'?: string })['@type'] === 'CollectionPage');
+    expect(page).toMatchObject({ name: 'blog', url: 'http://localhost:8788/blog', mainEntity: { '@type': 'ItemList' } });
+    const list = (page as { mainEntity: { itemListElement: { url: string }[] } }).mainEntity.itemListElement;
+    expect(list).toHaveLength(10);
+    expect(list[0]?.url).toBe('http://localhost:8788/blog/a.b');
+  });
+
   it('titles the page and links its feed and markdown twin', async () => {
     const html = await renderIndex();
     expect(html).toContain('<title>blog — napochaan</title>');

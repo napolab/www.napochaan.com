@@ -8,6 +8,7 @@ import { absoluteUrl } from '@utils/site-url';
 
 import AdjacentNav from './components/adjacent-nav/adjacent-nav.astro';
 import ContactCta from './components/contact-cta/contact-cta.astro';
+import RelatedPosts from './components/related-posts/related-posts.astro';
 import RelatedWorks from './components/related-works/related-works.astro';
 import WorkDetail from './components/work-detail/work-detail.astro';
 import * as styles from './detail.css';
@@ -21,7 +22,7 @@ type Props = {
 };
 
 const { slug, detail } = Astro.props;
-const { work, adjacent, related } = detail;
+const { work, adjacent, related, relatedPosts } = detail;
 const url = absoluteUrl(`/works/${slug}`);
 const crumbs = [{ href: '/', label: 'home' }, { href: '/works', label: 'works' }, { label: work.title }];
 ---
@@ -33,6 +34,14 @@ const crumbs = [{ href: '/', label: 'home' }, { href: '/works', label: 'works' }
     <>
       <hr class={styles.divider} />
       <RelatedWorks works={related.map(toWorkCard)} />
+    </>
+  )
+}
+{
+  relatedPosts.length > 0 && (
+    <>
+      <hr class={styles.divider} />
+      <RelatedPosts posts={relatedPosts} />
     </>
   )
 }

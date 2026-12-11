@@ -82,7 +82,9 @@ describe('/news/[slug]', () => {
       inLanguage: 'ja',
       url: 'http://localhost:8788/news/a.b',
       image: 'http://localhost:8788/news/a.b/opengraph-image-5nvrt4',
-      author: { '@type': 'Person', name: 'napochaan', url: 'http://localhost:8788' },
+      author: { '@type': 'Person', '@id': 'http://localhost:8788/#person', name: 'napochaan', url: 'http://localhost:8788' },
+      publisher: { '@id': 'http://localhost:8788/#person' },
+      isPartOf: { '@id': 'http://localhost:8788/#website' },
     });
   });
 });

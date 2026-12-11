@@ -9,4 +9,5 @@ export const privacyMetadata: MetadataInput = resolveSectionMetadata({
   description: privacy.description,
   path: '/privacy',
   markdown: '/privacy.md',
+  breadcrumb: true,
 });

@@ -40,8 +40,60 @@ describe('buildJSONLD — home', () => {
   });
 });
 
+describe('buildJSONLD — home knowsAbout', () => {
+  it('keeps the skills and adds the extra topics once', () => {
+    const graph = buildJSONLD({ type: 'home' }, { origin: ORIGIN, url: ORIGIN, description: 'd', image: undefined });
+    const person = '@graph' in graph ? graph['@graph'][1] : undefined;
+    const knowsAbout = person?.knowsAbout;
+    expect(knowsAbout).toEqual(expect.arrayContaining([...homeAbout.skills, 'DJ', 'VJ', 'グラフィックデザイン', 'VRChat', 'Web 開発', 'Electron', 'Astro']));
+    expect(new Set(knowsAbout).size).toBe(knowsAbout?.length);
+  });
+});
+
+describe('buildJSONLD — collectionPage', () => {
+  const collection = { ...page, url: `${ORIGIN}/works` };
+
+  it('emits a CollectionPage that is part of the WebSite, with an ItemList', () => {
+    expect(
+      buildJSONLD(
+        {
+          type: 'collectionPage',
+          name: 'works',
+          items: [
+            { name: 'A', path: '/works/a' },
+            { name: 'B', path: '/works/b' },
+          ],
+        },
+        collection,
+      ),
+    ).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'works',
+      description: 'post description',
+      url: `${ORIGIN}/works`,
+      inLanguage: 'ja',
+      isPartOf: { '@id': `${ORIGIN}/#website` },
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, url: `${ORIGIN}/works/a`, name: 'A' },
+          { '@type': 'ListItem', position: 2, url: `${ORIGIN}/works/b`, name: 'B' },
+        ],
+      },
+    });
+  });
+
+  it('omits mainEntity without items and caps the list at 50', () => {
+    expect(buildJSONLD({ type: 'collectionPage', name: 'log' }, collection)).not.toHaveProperty('mainEntity');
+    const items = Array.from({ length: 60 }, (_, i) => ({ name: `w${i}`, path: `/works/w${i}` }));
+    const node = buildJSONLD({ type: 'collectionPage', name: 'works', items }, collection);
+    expect('mainEntity' in node && node.mainEntity?.itemListElement).toHaveLength(50);
+  });
+});
+
 describe('buildJSONLD — blogPosting', () => {
-  it('emits a BlogPosting with an inline author Person', () => {
+  it('emits a BlogPosting whose author / publisher reference the site Person and isPartOf the WebSite', () => {
     expect(buildJSONLD({ type: 'blogPosting', headline: 'Post', datePublished: '2026-01-02' }, page)).toEqual({
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
@@ -52,7 +104,9 @@ describe('buildJSONLD — blogPosting', () => {
       url: page.url,
       mainEntityOfPage: page.url,
       image: page.image,
-      author: { '@type': 'Person', name: 'napochaan', url: ORIGIN },
+      author: { '@type': 'Person', '@id': `${ORIGIN}/#person`, name: 'napochaan', url: ORIGIN },
+      publisher: { '@id': `${ORIGIN}/#person` },
+      isPartOf: { '@id': `${ORIGIN}/#website` },
     });
   });
 
@@ -73,7 +127,9 @@ describe('buildJSONLD — creativeWork', () => {
       url: page.url,
       mainEntityOfPage: page.url,
       image: page.image,
-      author: { '@type': 'Person', name: 'napochaan', url: ORIGIN },
+      author: { '@type': 'Person', '@id': `${ORIGIN}/#person`, name: 'napochaan', url: ORIGIN },
+      publisher: { '@id': `${ORIGIN}/#person` },
+      isPartOf: { '@id': `${ORIGIN}/#website` },
     });
     expect(buildJSONLD({ type: 'creativeWork', name: 'Work' }, page)).not.toHaveProperty('dateCreated');
   });

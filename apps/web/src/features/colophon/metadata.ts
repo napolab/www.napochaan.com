@@ -7,4 +7,8 @@ export const colophonMetadata: MetadataInput = {
   title: colophon.title,
   description: colophon.description,
   alternates: { canonical: '/colophon' },
+  breadcrumb: [
+    { name: 'home', path: '/' },
+    { name: colophon.title, path: '/colophon' },
+  ],
 };

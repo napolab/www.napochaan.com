@@ -10,7 +10,14 @@ import { profileLinks } from '../../../features/home/profile-links';
 export type StructuredDataInput =
   | { type: 'home' }
   | { type: 'blogPosting'; headline: string; datePublished: string; dateModified?: string }
-  | { type: 'creativeWork'; name: string; dateCreated?: string; dateModified?: string };
+  | { type: 'creativeWork'; name: string; dateCreated?: string; dateModified?: string }
+  | { type: 'collectionPage'; name: string; items?: readonly CollectionItem[] };
+
+// One listed entry of a collection page; `path` is root-relative and resolved against the origin.
+export type CollectionItem = { name: string; path: string };
+
+// Longest ItemList emitted (the biggest archive page is 50 works).
+export const COLLECTION_ITEM_LIMIT = 50;
 
 // One breadcrumb step; `path` is root-relative (or absolute) and resolved by the caller.
 export type BreadcrumbItem = { name: string; url: string };
@@ -27,7 +34,11 @@ const CONTEXT = 'https://schema.org';
 const SITE_NAME = 'napochaan';
 const LANGUAGE = 'ja';
 
-type PersonRef = { '@type': 'Person'; name: string; url: string };
+type PersonRef = { '@type': 'Person'; '@id': string; name: string; url: string };
+type IDRef = { '@id': string };
+
+// Skills the site owner lists beyond the home page's skill chips.
+const EXTRA_KNOWS_ABOUT = ['DJ', 'VJ', 'グラフィックデザイン', 'VRChat', 'Web 開発', 'Electron', 'Astro'] as const;
 
 type WebSiteNode = {
   '@type': 'WebSite';
@@ -62,6 +73,8 @@ type BlogPostingNode = {
   mainEntityOfPage: string;
   image?: string;
   author: PersonRef;
+  publisher: IDRef;
+  isPartOf: IDRef;
 };
 
 type CreativeWorkNode = {
@@ -76,6 +89,22 @@ type CreativeWorkNode = {
   mainEntityOfPage: string;
   image?: string;
   author: PersonRef;
+  publisher: IDRef;
+  isPartOf: IDRef;
+};
+
+type CollectionPageNode = {
+  '@context': string;
+  '@type': 'CollectionPage';
+  name: string;
+  description: string;
+  url: string;
+  inLanguage: string;
+  isPartOf: IDRef;
+  mainEntity?: {
+    '@type': 'ItemList';
+    itemListElement: { '@type': 'ListItem'; position: number; url: string; name: string }[];
+  };
 };
 
 type BreadcrumbListNode = {
@@ -84,18 +113,22 @@ type BreadcrumbListNode = {
   itemListElement: { '@type': 'ListItem'; position: number; name: string; item: string }[];
 };
 
-export type JSONLD = HomeGraph | BlogPostingNode | CreativeWorkNode | BreadcrumbListNode;
+export type JSONLD = HomeGraph | BlogPostingNode | CreativeWorkNode | CollectionPageNode | BreadcrumbListNode;
 
 const personID = (origin: string): string => `${origin}/#person`;
 
-const author = (origin: string): PersonRef => ({ '@type': 'Person', name: SITE_NAME, url: origin });
+const websiteID = (origin: string): string => `${origin}/#website`;
+
+const author = (origin: string): PersonRef => ({ '@type': 'Person', '@id': personID(origin), name: SITE_NAME, url: origin });
+
+const unique = (values: readonly string[]): string[] => [...new Set(values)];
 
 const buildHome = (page: StructuredDataPage): HomeGraph => ({
   '@context': CONTEXT,
   '@graph': [
     {
       '@type': 'WebSite',
-      '@id': `${page.origin}/#website`,
+      '@id': websiteID(page.origin),
       url: page.url,
       name: SITE_NAME,
       description: page.description,
@@ -104,10 +137,9 @@ const buildHome = (page: StructuredDataPage): HomeGraph => ({
     },
     {
       ...author(page.origin),
-      '@id': personID(page.origin),
       description: `${homeAbout.now}。${homeAbout.likes}`,
       jobTitle: homeAbout.now,
-      knowsAbout: homeAbout.skills,
+      knowsAbout: unique([...homeAbout.skills, ...EXTRA_KNOWS_ABOUT]),
       image: `${page.origin}/icon.png`,
       sameAs: profileLinks,
     },
@@ -130,6 +162,8 @@ const buildBlogPosting = (input: Extract<StructuredDataInput, { type: 'blogPosti
   mainEntityOfPage: page.url,
   ...optionalImage(page.image),
   author: author(page.origin),
+  publisher: { '@id': personID(page.origin) },
+  isPartOf: { '@id': websiteID(page.origin) },
 });
 
 const buildCreativeWork = (input: Extract<StructuredDataInput, { type: 'creativeWork' }>, page: StructuredDataPage): CreativeWorkNode => ({
@@ -144,6 +178,26 @@ const buildCreativeWork = (input: Extract<StructuredDataInput, { type: 'creative
   mainEntityOfPage: page.url,
   ...optionalImage(page.image),
   author: author(page.origin),
+  publisher: { '@id': personID(page.origin) },
+  isPartOf: { '@id': websiteID(page.origin) },
+});
+
+const buildCollectionPage = (input: Extract<StructuredDataInput, { type: 'collectionPage' }>, page: StructuredDataPage): CollectionPageNode => ({
+  '@context': CONTEXT,
+  '@type': 'CollectionPage',
+  name: input.name,
+  description: page.description,
+  url: page.url,
+  inLanguage: LANGUAGE,
+  isPartOf: { '@id': websiteID(page.origin) },
+  ...(input.items === undefined
+    ? {}
+    : {
+        mainEntity: {
+          '@type': 'ItemList',
+          itemListElement: input.items.slice(0, COLLECTION_ITEM_LIMIT).map((item, index) => ({ '@type': 'ListItem', position: index + 1, url: new URL(item.path, page.origin).href, name: item.name })),
+        },
+      }),
 });
 
 export const buildJSONLD = (input: StructuredDataInput, page: StructuredDataPage): JSONLD => {
@@ -154,6 +208,8 @@ export const buildJSONLD = (input: StructuredDataInput, page: StructuredDataPage
       return buildBlogPosting(input, page);
     case 'creativeWork':
       return buildCreativeWork(input, page);
+    case 'collectionPage':
+      return buildCollectionPage(input, page);
   }
 };
 

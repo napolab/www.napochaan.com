@@ -34,7 +34,7 @@ const render = async (): Promise<string> => {
 describe('/about', () => {
   it('titles the page and points at its markdown twin', async () => {
     const html = await render();
-    expect(html).toContain('<title>about — napochaan</title>');
+    expect(html).toContain('<title>about — napochaan のプロフィール(DJ・VJ・Web 開発)</title>');
     expect(html).toContain('<meta name="description" content="おそろしき、なんでも屋。 napochaan のプロフィール。');
     expect(html).toContain('"@type":"BreadcrumbList"');
     expect(html).toContain('<link rel="alternate" type="text/markdown" href="http://localhost:8788/about.md" title="about"');
