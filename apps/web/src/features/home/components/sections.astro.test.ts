@@ -18,7 +18,7 @@ describe('home sections (.astro)', () => {
   it('Hero: wordmark, lead and the three link buttons; hydrates nothing (EchoText / TypewriterText are custom elements, link buttons are static)', async () => {
     const html = await renderComponent(Hero);
     expect(html).toContain('napochaan');
-    expect(html).toMatch(/<blockquote [^>]*>[\s\S]*破壊/);
+    expect(html).toMatch(/<blockquote [^>]*>[\s\S]*見たことのない楽しいことを/);
     for (const href of ['/about', '/works', '/contact']) expect(html).toContain(`href="${href}"`);
     expect(islandsOf(html)).toEqual([]);
     expect(leafElementsOf(html)).toEqual(['echo-text', 'typewriter-text']);

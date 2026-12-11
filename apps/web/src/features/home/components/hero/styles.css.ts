@@ -48,8 +48,11 @@ export const sub = css({
   fontFamily: 'mono',
   fontVariationSettings: '"wght" 600',
   fontSize: { base: 'sm', desktop: 'md' },
-  lineHeight: 'snug',
+  // Three wrapped sentences, not a one-liner: cap the measure (same as the lead) and
+  // open the leading so the lines don't read cramped.
+  lineHeight: 'body',
   letterSpacing: 'wide',
+  maxWidth: '[54ch]',
   color: 'fg.muted',
 });
 
