@@ -13,9 +13,10 @@ type Props = {
   now: string;
   likes: string;
   wants: string;
+  statement?: string;
 };
 
-const { id, skills, now, likes, wants } = Astro.props;
+const { id, skills, now, likes, wants, statement = '' } = Astro.props;
 const rows = [
   { key: 'skills', value: skills.join(' · ') },
   { key: 'now', value: now },
@@ -36,5 +37,6 @@ const rows = [
         </p>
       ))
     }
+    {statement !== '' && <p class={styles.statement}>{statement}</p>}
   </div>
 </section>

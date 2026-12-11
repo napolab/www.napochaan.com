@@ -1,10 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import HomePage from '../index.astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf } from '../../test-utils/island-parity';
 import { jsonLDOf } from '../../test-utils/json-ld';
 
+const findHome = vi.hoisted(() => vi.fn());
+
+vi.mock('@lib/cms/home', () => ({ findHome }));
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
 vi.mock('@lib/cms/news', () => ({
   findLatestNews: vi.fn(async () => [
@@ -26,9 +29,34 @@ vi.mock('@lib/cms/blog', () => ({
 }));
 vi.mock('../../features/log/lib/fetch-external-posts', () => ({ fetchExternalPosts: vi.fn(async () => []) }));
 
+const copy = { kicker: 'KK', name: 'nm', lead: 'LEAD', sub: 'SUB', skills: ['Astro'], now: 'NOW', likes: 'LIKES', wants: 'WANTS', statement: 'STATEMENT' };
+
 const render = async (): Promise<string> => (await renderPage(HomePage, '/')).text();
 
+describe('/ (home) copy', () => {
+  it('renders the Hero and $ whoami copy from the home global', async () => {
+    findHome.mockResolvedValue(copy);
+    const html = await render();
+    for (const text of ['KK', 'LEAD', 'SUB', 'NOW', 'LIKES', 'WANTS', 'STATEMENT', 'Astro']) expect(html).toContain(text);
+  });
+
+  it('falls back to the built-in copy when the global is missing or the CMS call fails', async () => {
+    for (const setup of [() => findHome.mockResolvedValue(undefined), () => findHome.mockRejectedValue(new Error('boom'))]) {
+      setup();
+      const html = await render();
+      expect(html).toContain('さまざまな「破壊」、承っております。');
+      expect(html).toContain('も～っと！ドパガキ');
+      expect(html).toContain('見たことのない楽しいことを、持てる技術ぜんぶで。');
+      expect(html).toContain('そのまま伝わるより、少し解釈が変わって届いてほしくて。');
+    }
+  });
+});
+
 describe('/ (home)', () => {
+  beforeEach(() => {
+    findHome.mockResolvedValue(undefined);
+  });
+
   it('uses the home title and the home description', async () => {
     const html = await render();
     expect(html).toContain('<title>napochaan — DJ・VJ・グラフィック・デジタル制作</title>');

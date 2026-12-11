@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './index';
 
-import type { CMSServices, GalleryPhotoDTO, LogManualItemDTO, NewsItemDTO, PostDTO, ProfileDTO, WorkRowDTO } from '../services/index';
+import type { CMSServices, GalleryPhotoDTO, HomeDTO, LogManualItemDTO, NewsItemDTO, PostDTO, ProfileDTO, WorkRowDTO } from '../services/index';
 
 const post: PostDTO = { id: '1', slug: 'a', index: '01', title: 'T', readMin: 3, date: '2026-01-01', excerpt: 'e' };
 const news: NewsItemDTO = { id: 'n1', slug: 'n', date: '2026-01-01', category: 'c', title: 'N' };
@@ -10,6 +10,7 @@ const work: WorkRowDTO = { id: 'w1', slug: 'w', no: '01', title: 'W', type: 'app
 const photo: GalleryPhotoDTO = { id: 'g1', src: '/g.png', width: 1, height: 1, alt: 'a' };
 const log: LogManualItemDTO = { id: 'l1', title: 'L', date: '2026-01-01', meta: 'm' };
 const profile: ProfileDTO = { name: 'n', aka: 'a', now: 'x', team: 't', tagline: 'tg', love: ['a'], skillGroups: [], contacts: [] };
+const home: HomeDTO = { kicker: 'k', name: 'n', lead: 'l', sub: 's', skills: ['a'], now: 'x', likes: 'y', wants: 'w', statement: 'st' };
 
 const bytes = (): ReadableStream<Uint8Array> =>
   new ReadableStream({
@@ -32,6 +33,7 @@ const fakeServices = (verify = true) => {
     gallery: { list: vi.fn(async () => [photo]), draftList: vi.fn(async () => [photo]) },
     logs: { list: vi.fn(async () => [log]), draftList: vi.fn(async () => [log]) },
     profile: { get: vi.fn(async (): Promise<ProfileDTO | undefined> => profile) },
+    home: { get: vi.fn(async (): Promise<HomeDTO | undefined> => home) },
     media: {
       file: vi.fn(async (filename: string) => (filename === 'a.png' ? { body: bytes(), contentType: 'image/png', size: 3, etag: '"e"' } : undefined)),
     },
@@ -121,6 +123,16 @@ describe('public routes', () => {
     const res = await app.request('/profile');
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'not_found' });
+  });
+});
+
+describe('home route', () => {
+  it('GET /home returns the home copy, or 404 when absent', async () => {
+    const services = fakeServices();
+    const app = createApp(services);
+    expect(await (await app.request('/home')).json()).toEqual(home);
+    services.home.get.mockResolvedValueOnce(undefined);
+    expect((await app.request('/home')).status).toBe(404);
   });
 });
 

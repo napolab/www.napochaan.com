@@ -69,6 +69,20 @@ export type ProfileDTO = {
   contacts: ProfileContactDTO[];
 };
 
+// The `home` global: copy for the top page's Hero and `$ whoami` block. Every field is
+// optional — absent/empty means "use the site's built-in default".
+export type HomeDTO = {
+  kicker: string;
+  name: string;
+  lead: string;
+  sub: string;
+  skills: string[];
+  now: string;
+  likes: string;
+  wants: string;
+  statement: string;
+};
+
 export type MediaFile = { body: ReadableStream<Uint8Array>; contentType: string; size: number; etag: string };
 
 export interface ContentService<List, Item> {
@@ -93,6 +107,7 @@ export interface CMSServices {
   gallery: DraftListService<GalleryPhotoDTO>;
   logs: DraftListService<LogManualItemDTO>;
   profile: { get(): Promise<ProfileDTO | undefined> };
+  home: { get(): Promise<HomeDTO | undefined> };
   media: { file(filename: string): Promise<MediaFile | undefined> };
   preview: { verify(secret: string): boolean };
 }

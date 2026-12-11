@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { homeAbout } from '../../../features/home/about-sample';
+import { homeCopyDefaults } from '../../../features/home/home-copy-defaults';
 
 import { buildJSONLD, serializeJSONLD } from './index';
 
@@ -28,7 +28,7 @@ describe('buildJSONLD — home', () => {
 
   it('describes the Person (is-agentic flags a Person without description)', () => {
     const person = '@graph' in graph ? graph['@graph'][1] : undefined;
-    expect(person).toMatchObject({ description: `${homeAbout.now}。${homeAbout.likes}` });
+    expect(person).toMatchObject({ description: `${homeCopyDefaults.now}。${homeCopyDefaults.likes}` });
   });
 
   it('lists the owner profiles as sameAs, independent of the /contact direct list', () => {
@@ -45,7 +45,7 @@ describe('buildJSONLD — home knowsAbout', () => {
     const graph = buildJSONLD({ type: 'home' }, { origin: ORIGIN, url: ORIGIN, description: 'd', image: undefined });
     const person = '@graph' in graph ? graph['@graph'][1] : undefined;
     const knowsAbout = person?.knowsAbout;
-    expect(knowsAbout).toEqual(expect.arrayContaining([...homeAbout.skills, 'DJ', 'VJ', 'グラフィックデザイン', 'VRChat', 'Web 開発', 'Electron', 'Astro']));
+    expect(knowsAbout).toEqual(expect.arrayContaining([...homeCopyDefaults.skills, 'DJ', 'VJ', 'グラフィックデザイン', 'VRChat', 'Web 開発', 'Electron', 'Astro']));
     expect(new Set(knowsAbout).size).toBe(knowsAbout?.length);
   });
 });

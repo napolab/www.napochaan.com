@@ -1,12 +1,15 @@
 import { findBlogList } from '@lib/cms/blog';
 import { findGalleryList } from '@lib/cms/gallery';
+import { findHome } from '@lib/cms/home';
 import { findLogList } from '@lib/cms/logs';
 import { findLatestNews } from '@lib/cms/news';
 import { findWorksList } from '@lib/cms/works';
 import { dayjs } from '@utils/dayjs';
+import { fromPromise } from 'neverthrow';
 
 import { buildLogTimeline } from '../../log/lib/build-log-timeline';
 import { fetchExternalPosts } from '../../log/lib/fetch-external-posts';
+import { homeCopyDefaults } from '../home-copy-defaults';
 import { selectHomeLogTeaser } from '../lib/select-home-log-teaser';
 
 import type { NewsItem } from '../../news/news-item';
@@ -70,9 +73,17 @@ export const loadHomePosts = async () => {
   return posts.slice(0, HOME_TEASER_LIMIT);
 };
 
+// Hero + `$ whoami` copy. The built-in copy stands in when the global is missing or the
+// CMS call fails, so a copy outage never takes the top page down.
+export const loadHomeCopy = async () => {
+  const copy = await fromPromise(findHome(), (cause) => cause).unwrapOr(undefined);
+
+  return copy ?? homeCopyDefaults;
+};
+
 // Every home section's data, fetched in parallel.
 export const loadHome = async () => {
-  const [news, works, logEntries, photos, posts] = await Promise.all([loadHomeNews(), loadHomeWorks(), loadHomeLogEntries(), loadHomeGallery(), loadHomePosts()]);
+  const [news, works, logEntries, photos, posts, copy] = await Promise.all([loadHomeNews(), loadHomeWorks(), loadHomeLogEntries(), loadHomeGallery(), loadHomePosts(), loadHomeCopy()]);
 
-  return { news, works, logEntries, photos, posts };
+  return { news, works, logEntries, photos, posts, copy };
 };

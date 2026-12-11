@@ -1,4 +1,4 @@
-import { homeAbout } from '../../../features/home/about-sample';
+import { homeCopyDefaults } from '../../../features/home/home-copy-defaults';
 import { profileLinks } from '../../../features/home/profile-links';
 
 // schema.org JSON-LD for the pages that describe an entity: the home page (WebSite +
@@ -137,9 +137,9 @@ const buildHome = (page: StructuredDataPage): HomeGraph => ({
     },
     {
       ...author(page.origin),
-      description: `${homeAbout.now}。${homeAbout.likes}`,
-      jobTitle: homeAbout.now,
-      knowsAbout: unique([...homeAbout.skills, ...EXTRA_KNOWS_ABOUT]),
+      description: `${homeCopyDefaults.now}。${homeCopyDefaults.likes}`,
+      jobTitle: homeCopyDefaults.now,
+      knowsAbout: unique([...homeCopyDefaults.skills, ...EXTRA_KNOWS_ABOUT]),
       image: `${page.origin}/icon.png`,
       sameAs: profileLinks,
     },

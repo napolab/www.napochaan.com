@@ -13,7 +13,7 @@ describe('createPayloadServices', () => {
   it('wires every CMSServices member', () => {
     const services = createPayloadServices(env, ctx);
 
-    expect(Object.keys(services).toSorted()).toEqual(['blog', 'gallery', 'logs', 'media', 'news', 'preview', 'profile', 'works']);
+    expect(Object.keys(services).toSorted()).toEqual(['blog', 'gallery', 'home', 'logs', 'media', 'news', 'preview', 'profile', 'works']);
   });
 
   it('wires media to env.R2', async () => {

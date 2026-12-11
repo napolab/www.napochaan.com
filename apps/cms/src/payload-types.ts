@@ -99,9 +99,11 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     profile: Profile;
+    home: Home;
   };
   globalsSelect: {
     profile: ProfileSelect<false> | ProfileSelect<true>;
+    home: HomeSelect<false> | HomeSelect<true>;
   };
   locale: null;
   widgets: {
@@ -725,6 +727,30 @@ export interface Profile {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "home".
+ */
+export interface Home {
+  id: number;
+  kicker?: string | null;
+  name?: string | null;
+  lead?: string | null;
+  sub?: string | null;
+  skills?:
+    | {
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  now?: string | null;
+  likes?: string | null;
+  wants?: string | null;
+  statement?: string | null;
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "profile_select".
  */
 export interface ProfileSelect<T extends boolean = true> {
@@ -761,6 +787,30 @@ export interface ProfileSelect<T extends boolean = true> {
         href?: T;
         id?: T;
       };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "home_select".
+ */
+export interface HomeSelect<T extends boolean = true> {
+  kicker?: T;
+  name?: T;
+  lead?: T;
+  sub?: T;
+  skills?:
+    | T
+    | {
+        value?: T;
+        id?: T;
+      };
+  now?: T;
+  likes?: T;
+  wants?: T;
+  statement?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;

@@ -6,7 +6,6 @@
 // The sections are `.astro` ports of the (site) Server Components: server-rendered
 // markup with only their client leaves (ScrambleText, EchoText, TypewriterText,
 // Button, Gallery) as islands.
-import { homeAbout } from '../features/home/about-sample';
 import AboutWhoami from '../features/home/components/about-whoami/about-whoami.astro';
 import BlogIndex from '../features/home/components/blog-index/blog-index.astro';
 import GallerySection from '../features/home/components/gallery-section/gallery-section.astro';
@@ -20,7 +19,7 @@ import * as s from '../features/shared/styles.css';
 import SiteLayout from '../layouts/site-layout.astro';
 import { buildLinkHeader } from '@utils/seo/link-header';
 
-const { news, works, logEntries, photos, posts } = await loadHome();
+const { news, works, logEntries, photos, posts, copy } = await loadHome();
 
 // RFC 8288 discovery links; set here, not in the layout (see @utils/seo/link-header).
 Astro.response.headers.set('Link', buildLinkHeader(homeMetadata));
@@ -29,8 +28,8 @@ Astro.response.headers.set('Link', buildLinkHeader(homeMetadata));
 <SiteLayout metadata={homeMetadata}>
   <main id="main-content" class={s.main}>
     <h1 class={s.srOnly}>napochaan — DJ・VJ・グラフィック・デジタル</h1>
-    <Hero />
-    <AboutWhoami id="about" {...homeAbout} />
+    <Hero kicker={copy.kicker} name={copy.name} lead={copy.lead} sub={copy.sub} />
+    <AboutWhoami id="about" skills={copy.skills} now={copy.now} likes={copy.likes} wants={copy.wants} statement={copy.statement} />
     <NewsSection items={news} />
     <WorksSection id="works" works={works} />
     <LogSection id="log" entries={logEntries} />
