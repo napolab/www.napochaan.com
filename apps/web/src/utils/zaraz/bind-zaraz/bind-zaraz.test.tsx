@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { bindZaraz, createFormStartTracker, publishInternalLinkClick, publishPageContext } from './index';
+import { bindZaraz, createFormStartTracker, isPreviewPath, publishInternalLinkClick, publishLinkLocation, publishPageContext } from './index';
 
 import type { ZarazHost } from '../zaraz-client';
 
@@ -35,6 +35,66 @@ describe('publishPageContext', () => {
   });
 });
 
+describe('preview exclusion', () => {
+  it.each([
+    ['/blog/preview/12', true],
+    ['/blog/preview', true],
+    ['/works/preview/3', true],
+    ['/blog/previewed', false],
+    ['/blog/hello', false],
+  ])('isPreviewPath(%s) = %s', (path, expected) => {
+    expect(isPreviewPath(path)).toBe(expected);
+  });
+
+  it('publishPageContext sends nothing on a preview path', () => {
+    const zaraz = fakeZaraz();
+    publishPageContext({ zaraz }, { location: { pathname: '/blog/preview/1' }, document });
+    expect(zaraz.set).not.toHaveBeenCalled();
+    expect(zaraz.track).not.toHaveBeenCalled();
+  });
+
+  it('click publishers send nothing on a preview path', () => {
+    window.history.pushState({}, '', '/blog/preview/1');
+    try {
+      const zaraz = fakeZaraz();
+      document.body.innerHTML = '<footer data-link-location="footer"><a id="a" href="/privacy">p</a></footer>';
+      const target = document.getElementById('a');
+      publishLinkLocation({ zaraz }, { target });
+      publishInternalLinkClick({ zaraz }, { target });
+      expect(zaraz.set).not.toHaveBeenCalled();
+      expect(zaraz.track).not.toHaveBeenCalled();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+});
+
+describe('internal_link_click detail params', () => {
+  const clickAt = (path: string, html: string) => {
+    window.history.pushState({}, '', path);
+    const zaraz = fakeZaraz();
+    document.body.innerHTML = html;
+    publishInternalLinkClick({ zaraz }, { target: document.getElementById('a') });
+    window.history.pushState({}, '', '/');
+    return zaraz.track;
+  };
+
+  it('adds link_position and article_slug on a blog post', () => {
+    const track = clickAt('/blog/hello', '<div data-link-location="article_body"><a id="a" href="/works/x">w</a></div>');
+    expect(track).toHaveBeenCalledWith('internal_link_click', { link_url: '/works/x', link_location: 'article_body', link_text: 'w', link_position: 'body', article_slug: 'hello' });
+  });
+
+  it('omits article_slug off a post page and link_position for unmapped regions', () => {
+    const track = clickAt('/works/x', '<section data-link-location="list"><a id="a" href="/works/y">y</a></section>');
+    expect(track).toHaveBeenCalledWith('internal_link_click', { link_url: '/works/y', link_location: 'list', link_text: 'y' });
+  });
+
+  it('does not treat the blog list as an article', () => {
+    const track = clickAt('/blog', '<nav data-link-location="header"><a id="a" href="/about">a</a></nav>');
+    expect(track).toHaveBeenCalledWith('internal_link_click', { link_url: '/about', link_location: 'header', link_text: 'a', link_position: 'header' });
+  });
+});
+
 describe('createFormStartTracker', () => {
   const setup = (host: ZarazHost) => {
     document.body.innerHTML = '<form data-form-name="contact"><input id="a" /><textarea id="b"></textarea></form><input id="outside" />';
@@ -59,6 +119,7 @@ describe('createFormStartTracker', () => {
 });
 
 describe('publishInternalLinkClick', () => {
+  const expectedPosition: Record<string, string> = { contact_cta: 'cta', about_cta: 'cta', works_index_cta: 'cta', booking_cta: 'cta', footer: 'footer' };
   const click = (host: ZarazHost, html: string, id = 'a') => {
     document.body.innerHTML = html;
     publishInternalLinkClick(host, { target: document.getElementById(id) });
@@ -67,7 +128,12 @@ describe('publishInternalLinkClick', () => {
   it.each(['contact_cta', 'about_cta', 'works_index_cta', 'booking_cta', 'footer'])('attributes a link inside %s to that region', (location) => {
     const zaraz = fakeZaraz();
     click({ zaraz }, `<section data-link-location="${location}"><p><a id="a" href="/contact?topic=work">contact →</a></p></section>`);
-    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/contact?topic=work', link_location: location, link_text: 'contact →' });
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', {
+      link_url: '/contact?topic=work',
+      link_location: location,
+      link_text: 'contact →',
+      ...(expectedPosition[location] === undefined ? {} : { link_position: expectedPosition[location] }),
+    });
   });
 
   it('does not count the external X DM link as an internal click', () => {
@@ -79,13 +145,13 @@ describe('publishInternalLinkClick', () => {
   it('tracks a same-origin link inside a tagged region', () => {
     const zaraz = fakeZaraz();
     click({ zaraz }, '<nav data-link-location="header"><a id="a" href="/works?x=1#top">  works  </a></nav>');
-    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/works?x=1', link_location: 'header', link_text: 'works' });
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/works?x=1', link_location: 'header', link_text: 'works', link_position: 'header' });
   });
 
   it('finds the anchor from a nested child and caps the text at 80 chars', () => {
     const zaraz = fakeZaraz();
     click({ zaraz }, `<div data-link-location="footer"><a href="/about"><span id="a">${'x'.repeat(100)}</span></a></div>`);
-    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/about', link_location: 'footer', link_text: 'x'.repeat(80) });
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/about', link_location: 'footer', link_text: 'x'.repeat(80), link_position: 'footer' });
   });
 
   it('ignores links without a tagged region, external, target=_blank and non-links', () => {
@@ -129,7 +195,7 @@ describe('bindZaraz', () => {
     document.addEventListener('click', (event) => event.preventDefault(), { once: true });
     document.getElementById('in')?.click();
     expect(zaraz.track).toHaveBeenCalledTimes(1);
-    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/privacy', link_location: 'footer', link_text: 'privacy' });
+    expect(zaraz.track).toHaveBeenCalledWith('internal_link_click', { link_url: '/privacy', link_location: 'footer', link_text: 'privacy', link_position: 'footer' });
   });
 
   it('binds once and republishes on every astro:page-load', () => {
