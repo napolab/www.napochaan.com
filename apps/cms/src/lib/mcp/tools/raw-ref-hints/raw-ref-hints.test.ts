@@ -13,7 +13,7 @@ describe('createResolvedMediaFileHintPlugin', () => {
     const node = mediaFileNode('![a](/api/media/file/known.jpeg)', 'known.jpeg');
     const hitByFilename: ReadonlyMap<string, MediaHit> = new Map([['known.jpeg', { id: 42, alt: '既存のalt' }]]);
     const result = createResolvedMediaFileHintPlugin(hitByFilename).run(node);
-    expect(result._unsafeUnwrap()).toBe('- ![a](/api/media/file/known.jpeg): media id=42 の画像です。![media:42](既存のalt) に置き換えて再送してください。');
+    expect(result._unsafeUnwrap()).toBe('- ![a](/api/media/file/known.jpeg): media id=42 として登録済みです。![media:42](既存のalt) に置き換えて再送してください。');
   });
 
   it('errs when the ref is not mediaFile', () => {
@@ -34,7 +34,7 @@ describe('createMissingMediaFileHintPlugin', () => {
     const node = mediaFileNode('![b](/api/media/file/unknown.png)', 'unknown.png');
     const result = createMissingMediaFileHintPlugin(new Map()).run(node);
     expect(result._unsafeUnwrap()).toBe(
-      '- ![b](/api/media/file/unknown.png): 対応する media(unknown.png)が見つかりません。upload_media で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。',
+      '- ![b](/api/media/file/unknown.png): 対応する media(unknown.png)が見つかりません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。',
     );
   });
 
@@ -54,7 +54,9 @@ describe('externalHintPlugin', () => {
   it('always matches (terminal plugin, no state required)', () => {
     const node = externalNode('![c](https://example.com/ext.png)', 'https://example.com/ext.png');
     const result = externalHintPlugin.run(node);
-    expect(result._unsafeUnwrap()).toBe('- ![c](https://example.com/ext.png): 外部 URL は使えません。upload_media で画像を登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。');
+    expect(result._unsafeUnwrap()).toBe(
+      '- ![c](https://example.com/ext.png): 外部 URL は使えません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。',
+    );
   });
 });
 
@@ -62,17 +64,21 @@ describe('createRawRefHint / registry order', () => {
   it('picks the resolved variant over the missing variant when a hit exists', () => {
     const node = mediaFileNode('![a](/api/media/file/known.jpeg)', 'known.jpeg');
     const hitByFilename: ReadonlyMap<string, MediaHit> = new Map([['known.jpeg', { id: 42, alt: '既存のalt' }]]);
-    expect(createRawRefHint(hitByFilename)(node)).toBe('- ![a](/api/media/file/known.jpeg): media id=42 の画像です。![media:42](既存のalt) に置き換えて再送してください。');
+    expect(createRawRefHint(hitByFilename)(node)).toBe('- ![a](/api/media/file/known.jpeg): media id=42 として登録済みです。![media:42](既存のalt) に置き換えて再送してください。');
   });
 
   it('falls back to the missing variant when there is no hit', () => {
     const message = createRawRefHint(new Map())(mediaFileNode('![b](/api/media/file/unknown.png)', 'unknown.png'));
-    expect(message).toBe('- ![b](/api/media/file/unknown.png): 対応する media(unknown.png)が見つかりません。upload_media で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。');
+    expect(message).toBe(
+      '- ![b](/api/media/file/unknown.png): 対応する media(unknown.png)が見つかりません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。',
+    );
   });
 
   it('falls back to the external variant for non-mediaFile refs', () => {
     const message = createRawRefHint(new Map())(externalNode('![c](https://example.com/ext.png)', 'https://example.com/ext.png'));
-    expect(message).toBe('- ![c](https://example.com/ext.png): 外部 URL は使えません。upload_media で画像を登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。');
+    expect(message).toBe(
+      '- ![c](https://example.com/ext.png): 外部 URL は使えません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。',
+    );
   });
 
   it('registers plugins most-specific first (resolved -> missing -> external terminal)', () => {
@@ -90,7 +96,7 @@ describe('createRawRefHint / registry order', () => {
     const hintB = createRawRefHint(new Map([['known.jpeg', { id: 2, alt: 'B' }]]));
     const node = mediaFileNode('![a](/api/media/file/known.jpeg)', 'known.jpeg');
 
-    expect(hintA(node)).toBe('- ![a](/api/media/file/known.jpeg): media id=1 の画像です。![media:1](A) に置き換えて再送してください。');
-    expect(hintB(node)).toBe('- ![a](/api/media/file/known.jpeg): media id=2 の画像です。![media:2](B) に置き換えて再送してください。');
+    expect(hintA(node)).toBe('- ![a](/api/media/file/known.jpeg): media id=1 として登録済みです。![media:1](A) に置き換えて再送してください。');
+    expect(hintB(node)).toBe('- ![a](/api/media/file/known.jpeg): media id=2 として登録済みです。![media:2](B) に置き換えて再送してください。');
   });
 });

@@ -13,15 +13,15 @@ type HintPlugin = Plugin<ImageNode, string>;
 
 // 生 URL 画像 1 件分の回復指示メッセージを生成する prefix-match-processor 形式の
 // plugin 群。first-match(most-specific first): mediaFile+hit -> mediaFile 不在 ->
-// それ以外(external)は必ずマッチする終端。文言は旧 tools/index.ts の rawRefHint と
-// バイト同一(tools.test.ts の inline snapshot が固定している)。
+// それ以外(external)は必ずマッチする終端。文言は tools.test.ts の
+// inline snapshot が固定している。
 //
 // hitByFilename(呼び出し元の 1 回の検証で見つかった media 対応表)は plugin 外部の
 // 状態として引き回さず、各 plugin が構築時にクロージャで持つ(review: 「plugin 外に
 // 状態を持ちたくない」)。media-file/index.ts の createMediaFilePlugin(pathPrefix) と
 // 同じ「利用時注入」パターン。
 
-const resolvedMediaFileHintMessage = (raw: string, hit: MediaHit): string => `- ${raw}: media id=${hit.id} の画像です。![media:${hit.id}](${hit.alt}) に置き換えて再送してください。`;
+const resolvedMediaFileHintMessage = (raw: string, hit: MediaHit): string => `- ${raw}: media id=${hit.id} として登録済みです。![media:${hit.id}](${hit.alt}) に置き換えて再送してください。`;
 
 // mediaFile ref で、かつ対応する media が見つかった場合。alt 入りの具体的な
 // 置き換え先まで提示し、LLM が 1 往復でそのまま貼り戻せるようにする。
@@ -35,7 +35,7 @@ export const createResolvedMediaFileHintPlugin = (hitByFilename: ReadonlyMap<str
 });
 
 const missingMediaFileHintMessage = (raw: string, filename: string): string =>
-  `- ${raw}: 対応する media(${filename})が見つかりません。upload_media で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。`;
+  `- ${raw}: 対応する media(${filename})が見つかりません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。`;
 
 // mediaFile ref だが、対応する media が見つからない場合。
 export const createMissingMediaFileHintPlugin = (hitByFilename: ReadonlyMap<string, MediaHit>): HintPlugin => ({
@@ -46,7 +46,8 @@ export const createMissingMediaFileHintPlugin = (hitByFilename: ReadonlyMap<stri
   },
 });
 
-const externalHintMessage = (raw: string): string => `- ${raw}: 外部 URL は使えません。upload_media で画像を登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。`;
+const externalHintMessage = (raw: string): string =>
+  `- ${raw}: 外部 URL は使えません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。`;
 
 // 終端 plugin: mediaFile 以外(external, および理論上到達しない placeholder)は常にこれで拾う。
 // hitByFilename に依存しないため状態を持たず、ファクトリ不要のまま plain const でよい。

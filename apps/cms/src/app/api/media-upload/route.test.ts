@@ -1,7 +1,7 @@
 import { ValidationError } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MAX_UPLOAD_BYTES, signUploadURLParams } from '@lib/mcp/upload-url';
+import { MAX_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, signUploadURLParams } from '@lib/mcp/upload-url';
 
 import type { UploadURLParams } from '@lib/mcp/upload-url';
 
@@ -176,6 +176,55 @@ describe('POST /api/media-upload', () => {
 
     expect(response.status).toBe(413);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  describe('video uploads', () => {
+    const videoParams = (): UploadURLParams => ({ ...baseParams(), filename: 'clip.mp4', alt: 'ライブの様子' });
+
+    it('accepts a video larger than the image cap and stores it as video/mp4', async () => {
+      findByID.mockResolvedValue({ id: 1, email: 'dev@napochaan.com' });
+      create.mockResolvedValue({ id: 43, url: '/media/clip.mp4' });
+      const url = await buildSignedURL(videoParams());
+
+      const response = await POST(postRequest(url, Buffer.alloc(MAX_UPLOAD_BYTES + 1)));
+      const body = (await response.json()) as { placeholder: string; note: string };
+
+      expect(response.status).toBe(201);
+      expect(body.placeholder).toBe('![media:43](ライブの様子)');
+      expect(body.note).toContain('動画');
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ file: expect.objectContaining({ mimetype: 'video/mp4', name: 'clip.mp4', size: MAX_UPLOAD_BYTES + 1 }) }));
+    });
+
+    it.each<[string, Buffer | Uint8Array<ArrayBuffer>, Record<string, string>]>([
+      ['content-length', new Uint8Array([1]), { 'content-length': `${MAX_VIDEO_UPLOAD_BYTES + 1}` }],
+      ['the actual body', Buffer.alloc(MAX_VIDEO_UPLOAD_BYTES + 1), {}],
+    ])('returns 413 naming the 30MB cap when %s exceeds it', async (_label, bytes, headers) => {
+      const url = await buildSignedURL(videoParams());
+
+      const response = await POST(postRequest(url, new Uint8Array(bytes), headers));
+      const body = (await response.json()) as { error: string };
+
+      expect(response.status).toBe(413);
+      expect(body.error).toContain('30MB');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    // 上限は署名済みの filename から決まる。画像用の URL の filename を動画に差し替えても 30MB 枠は使えない。
+    it('returns 401 when an image URL is replayed with a video filename', async () => {
+      const url = await buildSignedURL(baseParams(), { filename: 'cover.mp4' });
+
+      const response = await POST(postRequest(url, new Uint8Array([1])));
+
+      expect(response.status).toBe(401);
+    });
+  });
+
+  it('names the 10MB cap in the 413 for an image', async () => {
+    const url = await buildSignedURL(baseParams());
+
+    const response = await POST(postRequest(url, new Uint8Array([1]), { 'content-length': `${MAX_UPLOAD_BYTES + 1}` }));
+
+    expect(((await response.json()) as { error: string }).error).toContain('10MB');
   });
 
   // 署名検証は body の buffering(bodyLimit)より前に実行されなければならない —

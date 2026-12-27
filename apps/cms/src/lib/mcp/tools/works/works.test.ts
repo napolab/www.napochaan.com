@@ -270,6 +270,22 @@ describe('createWork', () => {
     expect(payload.create).not.toHaveBeenCalled();
   });
 
+  it('thumbnailMediaID が動画なら reject し、create も update もしない', async () => {
+    const { payload, deps } = createDeps();
+    payload.findByID.mockResolvedValue({ id: 99, mimeType: 'video/mp4' });
+
+    const handlers = createWorkToolHandlers(deps);
+    const created = await handlers.createWork({ ...baseInput, thumbnailMediaID: 99 });
+    const updated = await handlers.updateWork({ id: 5, thumbnailMediaID: 99 });
+
+    for (const result of [created, updated]) {
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain('thumbnailMediaID=99 は動画(video/mp4)');
+    }
+    expect(payload.create).not.toHaveBeenCalled();
+    expect(payload.update).not.toHaveBeenCalled();
+  });
+
   it('thumbnailMediaID の media があれば thumbnail として保存する', async () => {
     const { payload, deps } = createDeps();
     payload.findByID.mockResolvedValue({ id: 99, alt: 'サムネ' });
