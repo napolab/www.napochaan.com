@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './index';
 
-import type { CMSServices, GalleryPhotoDTO, HomeDTO, LogManualItemDTO, NewsItemDTO, PostDTO, ProfileDTO, WorkRowDTO } from '../services/index';
+import type { ByteRange, CMSServices, GalleryPhotoDTO, HomeDTO, LogManualItemDTO, MediaFile, MediaStat, NewsItemDTO, PostDTO, ProfileDTO, WorkRowDTO } from '../services/index';
 
 const post: PostDTO = { id: '1', slug: 'a', index: '01', title: 'T', readMin: 3, date: '2026-01-01', excerpt: 'e' };
 const news: NewsItemDTO = { id: 'n1', slug: 'n', date: '2026-01-01', category: 'c', title: 'N' };
@@ -12,10 +12,12 @@ const log: LogManualItemDTO = { id: 'l1', title: 'L', date: '2026-01-01', meta: 
 const profile: ProfileDTO = { name: 'n', aka: 'a', now: 'x', team: 't', tagline: 'tg', love: ['a'], skillGroups: [], contacts: [] };
 const home: HomeDTO = { kicker: 'k', name: 'n', lead: 'l', sub: 's', skills: ['a'], now: 'x', likes: 'y', wants: 'w', statement: 'st' };
 
-const bytes = (): ReadableStream<Uint8Array> =>
+const pngStat: MediaStat = { contentType: 'image/png', size: 3, etag: '"e"' };
+
+const bytes = (range: ByteRange = { start: 0, end: 2 }): ReadableStream<Uint8Array> =>
   new ReadableStream({
     start(controller) {
-      controller.enqueue(new Uint8Array([1, 2, 3]));
+      controller.enqueue(new Uint8Array([1, 2, 3]).slice(range.start, range.end + 1));
       controller.close();
     },
   });
@@ -35,7 +37,8 @@ const fakeServices = (verify = true) => {
     profile: { get: vi.fn(async (): Promise<ProfileDTO | undefined> => profile) },
     home: { get: vi.fn(async (): Promise<HomeDTO | undefined> => home) },
     media: {
-      file: vi.fn(async (filename: string) => (filename === 'a.png' ? { body: bytes(), contentType: 'image/png', size: 3, etag: '"e"' } : undefined)),
+      stat: vi.fn(async (filename: string): Promise<MediaStat | undefined> => (filename === 'a.png' ? pngStat : undefined)),
+      file: vi.fn(async (filename: string, range?: ByteRange): Promise<MediaFile | undefined> => (filename === 'a.png' ? { ...pngStat, body: bytes(range) } : undefined)),
     },
     preview: { verify: vi.fn((secret: string) => verify && secret === 'right') },
   } satisfies CMSServices;
@@ -191,5 +194,66 @@ describe('media route', () => {
     const res = await createApp(fakeServices()).request('/media/none.png');
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'not_found' });
+  });
+
+  it('advertises byte ranges and reads the object once for a full response', async () => {
+    const services = fakeServices();
+    const res = await createApp(services).request('/media/a.png');
+    expect(res.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(services.media.stat).not.toHaveBeenCalled();
+    expect(services.media.file).toHaveBeenCalledExactlyOnceWith('a.png');
+  });
+
+  it('answers a satisfiable range with 206 and reads only that range', async () => {
+    const services = fakeServices();
+    const res = await createApp(services).request('/media/a.png', { headers: { Range: 'bytes=1-' } });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('Content-Range')).toBe('bytes 1-2/3');
+    expect(res.headers.get('Content-Length')).toBe('2');
+    expect(res.headers.get('Content-Type')).toBe('image/png');
+    expect(res.headers.get('ETag')).toBe('"e"');
+    expect(res.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
+    expect(services.media.file).toHaveBeenCalledExactlyOnceWith('a.png', { start: 1, end: 2 });
+  });
+
+  it('answers an unsatisfiable range with 416 without reading the body', async () => {
+    const services = fakeServices();
+    const res = await createApp(services).request('/media/a.png', { headers: { Range: 'bytes=3-' } });
+    expect(res.status).toBe(416);
+    expect(res.headers.get('Content-Range')).toBe('bytes */3');
+    expect(await res.text()).toBe('');
+    expect(services.media.file).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a multi-range', { Range: 'bytes=0-0,2-2' }],
+    ['a stale If-Range', { Range: 'bytes=0-0', 'If-Range': '"old"' }],
+  ])('serves the full file for %s', async (_label, headers) => {
+    const res = await createApp(fakeServices()).request('/media/a.png', { headers });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Range')).toBeNull();
+    expect(res.headers.get('Content-Length')).toBe('3');
+  });
+
+  it('returns 404 for a range of a missing file', async () => {
+    const res = await createApp(fakeServices()).request('/media/none.png', { headers: { Range: 'bytes=0-' } });
+    expect(res.status).toBe(404);
+  });
+
+  // Range is only defined for GET (RFC 9110 14.2).
+  it('ignores Range on HEAD', async () => {
+    const res = await createApp(fakeServices()).request('/media/a.png', { method: 'HEAD', headers: { Range: 'bytes=0-0' } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Length')).toBe('3');
+  });
+
+  it('serves the full new file when the object was replaced between the size lookup and the ranged read', async () => {
+    const services = fakeServices();
+    services.media.stat.mockResolvedValueOnce({ contentType: 'image/png', size: 9, etag: '"previous"' });
+    const res = await createApp(services).request('/media/a.png', { headers: { Range: 'bytes=0-1' } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('ETag')).toBe('"e"');
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
   });
 });

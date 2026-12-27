@@ -111,6 +111,43 @@ describe('createWorkerApp', () => {
   });
 });
 
+describe('createWorkerApp media ranges', () => {
+  const VIDEO = '/api/media/file/a.mp4';
+  const request = (response: () => Response, headers: Record<string, string> = {}) => createWorkerApp(vi.fn(async () => response())).request(VIDEO, { headers });
+
+  // Only the full 200 is cacheable: a stored partial body must never answer another request.
+  it('marks a 206 no-store and relays its range headers and body', async () => {
+    const response = await request(
+      () => new Response('bc', { status: 206, headers: { 'Content-Type': 'video/mp4', 'Content-Range': 'bytes 1-2/4', 'Content-Length': '2', 'Accept-Ranges': 'bytes', ETag: '"v"' } }),
+      { Range: 'bytes=1-2' },
+    );
+    expect(response.status).toBe(206);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Content-Range')).toBe('bytes 1-2/4');
+    expect(response.headers.get('Content-Length')).toBe('2');
+    expect(response.headers.get('ETag')).toBe('"v"');
+    expect(await response.text()).toBe('bc');
+  });
+
+  it('overrides a shareable upstream policy on a 206', async () => {
+    const response = await request(() => new Response('bc', { status: 206, headers: { 'Cache-Control': 'public, max-age=60' } }));
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('marks a 416 no-store and keeps Content-Range', async () => {
+    const response = await request(() => new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */4' } }), { Range: 'bytes=9-' });
+    expect(response.status).toBe(416);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Content-Range')).toBe('bytes */4');
+  });
+
+  it('keeps the media policy on the full 200', async () => {
+    const response = await request(() => new Response('abcd', { headers: { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes' } }));
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=86400, stale-while-revalidate=604800');
+    expect(response.headers.get('Accept-Ranges')).toBe('bytes');
+  });
+});
+
 describe('createWorkerApp markdown negotiation', () => {
   const MARKDOWN = { Accept: 'text/markdown' };
 

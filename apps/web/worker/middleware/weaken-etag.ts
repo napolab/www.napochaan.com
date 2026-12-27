@@ -15,12 +15,16 @@ export const toWeakETag = (value: string): string => {
   return `W/${value}`;
 };
 
+// Video is never compressed at the edge, and its ETag must stay strong: `If-Range`
+// compares strongly, so a weak one would turn every resumed range into a full 200.
+const isVideo = (response: Response): boolean => response.headers.get('Content-Type')?.startsWith('video/') === true;
+
 export const weakenETag = () =>
   createMiddleware(async (c, next) => {
     await next();
 
     const etag = c.res.headers.get('ETag');
-    if (etag === null || etag.startsWith('W/')) return;
+    if (etag === null || etag.startsWith('W/') || isVideo(c.res)) return;
 
     // Post-finalization c.header() rebuilds the response internally before
     // setting, which transparently handles the immutable headers of mounted

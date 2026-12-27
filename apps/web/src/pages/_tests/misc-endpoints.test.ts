@@ -21,7 +21,7 @@ import { buildSitemap } from '@utils/sitemap/build-sitemap';
 import { serializeSitemap } from '@utils/sitemap/serialize-sitemap';
 
 import type { Profile } from '../../features/about/profile';
-import type { MediaFile } from '@napochaan/cms-api/services';
+import type { ByteRange, MediaFile, MediaStat } from '@napochaan/cms-api/services';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 
 const profile: Profile = { name: 'naporitan', aka: 'napochaan', now: 'x', team: 't', tagline: 'tg', love: [], skillGroups: [], contacts: [] };
@@ -35,9 +35,9 @@ vi.mock('@lib/cms/profile', () => ({ findProfile: vi.fn(async () => profile) }))
 
 const asEndpoint = (mod: unknown) => mod as AstroComponentFactory;
 
-const render = async (mod: unknown, pathname: string, params: Record<string, string> = {}) => {
+const render = async (mod: unknown, pathname: string, params: Record<string, string> = {}, init: RequestInit = {}) => {
   vi.stubEnv('BASE_URL', 'https://napochaan.com');
-  return renderEndpoint(asEndpoint(mod), pathname, params);
+  return renderEndpoint(asEndpoint(mod), pathname, params, init);
 };
 
 const data = { baseUrl: 'https://napochaan.com', news: newsFeed, blog: blogFeed, works: worksFeed };
@@ -103,19 +103,21 @@ describe('/api/media/file/[filename]', () => {
 
   const useMedia = (files: Record<string, true>) => {
     requested.mockClear();
-    const toFile = (): MediaFile => ({ body: new Response(PNG).body ?? new ReadableStream(), contentType: 'image/png', size: PNG.byteLength, etag: '"abc"' });
+    const stat: MediaStat = { contentType: 'image/png', size: PNG.byteLength, etag: '"abc"' };
+    const toFile = ({ start, end }: ByteRange = { start: 0, end: PNG.byteLength - 1 }): MediaFile => ({ ...stat, body: new Response(PNG.slice(start, end + 1)).body ?? new ReadableStream() });
     const services = createFakeCMSServices({
       media: {
-        file: async (filename) => {
+        stat: async (filename) => (files[filename] === true ? stat : undefined),
+        file: async (filename, range) => {
           requested(filename);
-          return files[filename] === true ? toFile() : undefined;
+          return files[filename] === true ? toFile(range) : undefined;
         },
       },
     });
     env.current = { CMS: createFakeCMSBinding(services) as unknown as Cloudflare.Env['CMS'] };
   };
 
-  const call = async (filename: string) => render(mediaFile, `/api/media/file/${encodeURIComponent(filename)}`, { filename });
+  const call = async (filename: string, init: RequestInit = {}) => render(mediaFile, `/api/media/file/${encodeURIComponent(filename)}`, { filename }, init);
 
   it('streams the cms media body with its Content-Type, Content-Length and ETag (no Cache-Control: the worker fills MEDIA_POLICY)', async () => {
     useMedia({ 'a.png': true });
@@ -125,6 +127,39 @@ describe('/api/media/file/[filename]', () => {
     expect(res.headers.get('Content-Length')).toBe(`${PNG.byteLength}`);
     expect(res.headers.get('ETag')).toBe('"abc"');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
+  });
+
+  // iOS Safari refuses to play a video whose server does not answer byte ranges.
+  it('forwards Range and relays the cms 206 with its headers and only those bytes', async () => {
+    useMedia({ 'a.png': true });
+    const res = await call('a.png', { headers: { Range: 'bytes=1-2' } });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('Content-Range')).toBe('bytes 1-2/4');
+    expect(res.headers.get('Content-Length')).toBe('2');
+    expect(res.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG.slice(1, 3));
+  });
+
+  it('forwards If-Range: the current ETag keeps the 206, a stale one gets the full 200', async () => {
+    useMedia({ 'a.png': true });
+    const current = await call('a.png', { headers: { Range: 'bytes=1-2', 'If-Range': '"abc"' } });
+    expect(current.status).toBe(206);
+    const stale = await call('a.png', { headers: { Range: 'bytes=1-2', 'If-Range': '"old"' } });
+    expect(stale.status).toBe(200);
+    expect(new Uint8Array(await stale.arrayBuffer())).toEqual(PNG);
+  });
+
+  it('relays the cms 416 with the object size', async () => {
+    useMedia({ 'a.png': true });
+    const res = await call('a.png', { headers: { Range: 'bytes=4-' } });
+    expect(res.status).toBe(416);
+    expect(res.headers.get('Content-Range')).toBe('bytes */4');
+  });
+
+  it('ignores Range on HEAD', async () => {
+    useMedia({ 'a.png': true });
+    const res = await call('a.png', { method: 'HEAD', headers: { Range: 'bytes=1-2' } });
+    expect(res.status).toBe(200);
   });
 
   it('passes a cms 404 through as 404 with its JSON body', async () => {

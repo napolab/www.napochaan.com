@@ -83,7 +83,11 @@ export type HomeDTO = {
   statement: string;
 };
 
-export type MediaFile = { body: ReadableStream<Uint8Array>; contentType: string; size: number; etag: string };
+// `size` is always the whole object's, also when `body` carries one range of it.
+export type MediaStat = { contentType: string; size: number; etag: string };
+export type MediaFile = MediaStat & { body: ReadableStream<Uint8Array> };
+// Byte positions, both inclusive (as in `Range: bytes=start-end`).
+export type ByteRange = { start: number; end: number };
 
 export interface ContentService<List, Item> {
   list(): Promise<List[]>;
@@ -100,6 +104,11 @@ export interface DraftListService<T> {
   draftList(): Promise<T[]>;
 }
 
+export interface MediaService {
+  stat(filename: string): Promise<MediaStat | undefined>;
+  file(filename: string, range?: ByteRange): Promise<MediaFile | undefined>;
+}
+
 export interface CMSServices {
   blog: ContentService<PostDTO, PostDTO>;
   news: NewsService;
@@ -108,6 +117,6 @@ export interface CMSServices {
   logs: DraftListService<LogManualItemDTO>;
   profile: { get(): Promise<ProfileDTO | undefined> };
   home: { get(): Promise<HomeDTO | undefined> };
-  media: { file(filename: string): Promise<MediaFile | undefined> };
+  media: MediaService;
   preview: { verify(secret: string): boolean };
 }
