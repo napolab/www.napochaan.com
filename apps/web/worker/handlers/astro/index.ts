@@ -64,8 +64,13 @@ const settle = async (target: RenderTarget, response: Response): Promise<Respons
 // headers refresh the cached copy, so it keeps whatever policy it carries.
 const isNotModified = (response: Response): boolean => response.status === 304;
 
-const withErrorPolicy = (response: Response): Response => {
-  if (response.status < 300 || isNotModified(response)) return response;
+// A 206 (a byte range of a media file) is one client's slice: only the full 200 is stored.
+const isPartial = (response: Response): boolean => response.status === 206;
+
+const isShareableStatus = (response: Response): boolean => (response.status < 300 && !isPartial(response)) || isNotModified(response);
+
+const withStatusPolicy = (response: Response): Response => {
+  if (isShareableStatus(response)) return response;
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', PAGE_CACHE_POLICIES.uncacheable);
 
@@ -134,5 +139,5 @@ export const createAstroHandler = (astroFetch: MountedFetch) => async (c: Contex
   if (health.isDegraded()) c.set('cmsDegraded', true);
   if (freshness.isShortLived()) c.set('renderShortLived', true);
 
-  return withHTMLCharset(withWritePolicy(c.req.raw, withErrorPolicy(response)));
+  return withHTMLCharset(withWritePolicy(c.req.raw, withStatusPolicy(response)));
 };

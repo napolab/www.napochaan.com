@@ -4,26 +4,36 @@ import { UploadURLExpiredError, UploadURLSignatureError } from '../errors';
 
 import type { ResultAsync } from 'neverthrow';
 
-// Workers の isolate メモリ保護。media は画像/PDF 想定(旧 tools/index.ts から移設)。
+// Workers の isolate メモリ保護。画像の上限(旧 tools/index.ts から移設)。
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-const MIME_BY_EXT = {
+// 動画の上限。body は isolate(128MB)の中で丸ごと buffer されるので、これ以上は上げないこと。
+export const MAX_VIDEO_UPLOAD_BYTES = 30 * 1024 * 1024;
+
+// すべて Media collection の mimeTypes が受け付ける型であること(upload-url.test.ts が検証する)。
+export const MIME_BY_EXT = {
   avif: 'image/avif',
   gif: 'image/gif',
   jpeg: 'image/jpeg',
   jpg: 'image/jpeg',
+  mp4: 'video/mp4',
   png: 'image/png',
+  webm: 'video/webm',
   webp: 'image/webp',
 } satisfies Record<string, string>;
 
-type ImageExtension = keyof typeof MIME_BY_EXT;
+type UploadExtension = keyof typeof MIME_BY_EXT;
 
-const isImageExtension = (ext: string): ext is ImageExtension => Object.hasOwn(MIME_BY_EXT, ext);
+const isUploadExtension = (ext: string): ext is UploadExtension => Object.hasOwn(MIME_BY_EXT, ext);
 
 export const resolveMimetypeFromFilename = (filename: string): string | undefined => {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-  return isImageExtension(ext) ? MIME_BY_EXT[ext] : undefined;
+  return isUploadExtension(ext) ? MIME_BY_EXT[ext] : undefined;
 };
+
+export const isVideoMimetype = (mimetype: string | undefined): boolean => mimetype?.startsWith('video/') === true;
+
+export const isVideoFilename = (filename: string): boolean => isVideoMimetype(resolveMimetypeFromFilename(filename));
 
 // create_upload_url が発行してから POST /api/media-upload に届くまでの許容時間(秒)。
 export const UPLOAD_URL_TTL_SECONDS = 600;

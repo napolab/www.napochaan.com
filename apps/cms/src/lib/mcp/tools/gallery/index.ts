@@ -2,11 +2,10 @@ import { errAsync, fromPromise, okAsync } from 'neverthrow';
 import { z } from 'zod';
 
 import { GalleryNotFoundError, InvalidInputError, PayloadOperationError } from '../../errors';
-import { verifyMediaExistsOrFail } from '../shared/body-pipeline';
+import { createFindMedia, verifyImageMedia } from '../shared/image-media';
 import { ok, toToolError } from '../shared/tool-result';
 
 import type { McpToolError } from '../../errors';
-import type { VerifyMediaExists } from '../shared/body-pipeline';
 import type { ToolResult } from '../shared/tool-result';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { Gallery, Media, User } from '@payload-types';
@@ -77,13 +76,10 @@ const toDocSummary = (doc: Gallery) => ({
 export const createGalleryToolHandlers = (deps: GalleryToolDeps) => {
   const { payload, user } = deps;
 
-  const verifyMediaExists: VerifyMediaExists = (id) =>
-    fromPromise(payload.findByID({ collection: 'media', id, disableErrors: true, overrideAccess: false, user }), (cause) => new PayloadOperationError('media 取得に失敗しました', { cause })).map(
-      (media) => media !== null,
-    );
+  const findMedia = createFindMedia(payload, user);
 
   const verifyImage = (imageMediaID: number): ResultAsync<void, McpToolError> =>
-    verifyMediaExistsOrFail(verifyMediaExists, imageMediaID, `imageMediaID=${imageMediaID} の media が存在しません。upload_media で画像を登録し、返ってきた id を使ってください。`);
+    verifyImageMedia(findMedia, { id: imageMediaID, slot: `imageMediaID=${imageMediaID}`, notFoundHint: 'upload_media で画像を登録し、返ってきた id を使ってください。' });
 
   const verifyImageIfProvided = (imageMediaID: number | undefined): ResultAsync<void, McpToolError> => (imageMediaID === undefined ? okAsync(undefined) : verifyImage(imageMediaID));
 

@@ -1,9 +1,12 @@
 import { Figure } from '@components/figure';
 import { formatBlurURL } from '@components/image/helper';
 
+import { UploadVideoFigure } from './video';
+
 import type { JSXConverters } from '@payloadcms/richtext-lexical/react';
 
 import type { NodeTypes } from '../types';
+import type { UploadVideo } from './video';
 
 // The upload node's `fields` is a loosely-typed JsonObject in Payload's generated
 // type. A non-empty `caption` there is the decorative figcaption text (distinct
@@ -26,7 +29,8 @@ const captionOf = (fields: unknown): string | undefined => {
  * look). `fit="intrinsic"` keeps small in-body images at their own size, centred
  * over the backdrop, rather than upscaling them to the 16:9 frame. `zoomable`
  * makes the body image a tap target that opens the shared gallery Lightbox.
- * Non-image uploads fall back to a download link.
+ * Video uploads render the native player (./video); any other upload falls back to a
+ * download link.
  */
 export type UploadFigure = {
   readonly src: string;
@@ -43,6 +47,9 @@ const uploadDocOf = (node: UploadValue): Record<string, unknown> | undefined => 
   return node.value as Record<string, unknown>;
 };
 
+// The caption shown under an image or video: the node's own, else the media alt.
+const captionOrAlt = (fields: unknown, alt: string): string | undefined => captionOf(fields) ?? (alt === '' ? undefined : alt);
+
 /** The zoomable in-body figure an image upload renders as, or undefined for anything else. Pure. */
 export const uploadFigureOf = (node: UploadValue): UploadFigure | undefined => {
   const doc = uploadDocOf(node);
@@ -55,7 +62,21 @@ export const uploadFigureOf = (node: UploadValue): UploadFigure | undefined => {
   const width = typeof doc.width === 'number' ? doc.width : 800;
   const height = typeof doc.height === 'number' ? doc.height : 450;
 
-  return { src: url, alt, width, height, caption: captionOf(node.fields) ?? (alt === '' ? undefined : alt) };
+  return { src: url, alt, width, height, caption: captionOrAlt(node.fields, alt) };
+};
+
+const UNLABELLED_VIDEO = '動画';
+
+/** The native player a video upload renders as, or undefined for anything else. Pure. */
+export const uploadVideoOf = (node: UploadValue): UploadVideo | undefined => {
+  const doc = uploadDocOf(node);
+  if (doc === undefined) return undefined;
+  if (typeof doc.url !== 'string' || typeof doc.mimeType !== 'string' || !doc.mimeType.startsWith('video/')) return undefined;
+
+  const alt = typeof doc.alt === 'string' ? doc.alt : '';
+  const caption = captionOrAlt(node.fields, alt);
+
+  return { src: doc.url, label: alt === '' ? (caption ?? UNLABELLED_VIDEO) : alt, caption };
 };
 
 export const uploadConverter: Partial<JSXConverters<NodeTypes>> = {
@@ -65,8 +86,11 @@ export const uploadConverter: Partial<JSXConverters<NodeTypes>> = {
     const url = typeof doc.url === 'string' ? doc.url : undefined;
     if (url === undefined) return null;
 
+    const video = uploadVideoOf(node);
+    if (video !== undefined) return <UploadVideoFigure {...video} />;
+
     const figure = uploadFigureOf(node);
-    // Non-image: render a download link
+    // Neither image nor video: render a download link
     if (figure === undefined) {
       const filename = typeof doc.filename === 'string' ? doc.filename : url;
       return (

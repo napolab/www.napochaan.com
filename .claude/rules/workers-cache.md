@@ -37,7 +37,8 @@ cache-control middleware (`apps/web/worker/middleware/cache-control`, first-matc
 
 "page" policies are stamped only on a cookie-less `GET`/`HEAD` `200`. Everything else is forced to
 `no-store` by the Astro handler (`worker/handlers/astro`): a 404 / 500 / redirect (any status `>= 300`
-except `304`), and any non-`GET`/`HEAD` response (a form-mode Astro Action `POST` renders that visitor's
+except `304`), a `206` (one client's byte range of a media file; the edge strips `Range` and slices the
+stored `200` itself), and any non-`GET`/`HEAD` response (a form-mode Astro Action `POST` renders that visitor's
 result as a page). A `Set-Cookie` response is never given a shareable policy.
 Path tests that guard privacy or freshness (deny / private / time-sensitive) also match the
 percent-decoded pathname, so `/%61dmin` is treated like `/admin`.

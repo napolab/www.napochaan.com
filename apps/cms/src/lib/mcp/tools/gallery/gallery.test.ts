@@ -237,6 +237,26 @@ describe('publishGallery', () => {
   });
 });
 
+describe('動画の media', () => {
+  const VIDEO = { id: 42, mimeType: 'video/mp4' };
+
+  it.each([
+    ['createGallery', (handlers: ReturnType<typeof createGalleryToolHandlers>) => handlers.createGallery({ imageMediaID: 42 })],
+    ['updateGallery', (handlers: ReturnType<typeof createGalleryToolHandlers>) => handlers.updateGallery({ id: 9, imageMediaID: 42 })],
+    ['publishGallery', (handlers: ReturnType<typeof createGalleryToolHandlers>) => handlers.publishGallery({ id: 9 })],
+  ])('%s は動画を reject し、何も書き込まない', async (_name, call) => {
+    const { payload, deps } = createDeps();
+    mockFindByID(payload, { media: VIDEO, gallery: photo(9, 'draft', { image: 42 }) });
+
+    const result = await call(createGalleryToolHandlers(deps));
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text ?? '').toContain('imageMediaID=42 は動画(video/mp4)');
+    expect(payload.create).not.toHaveBeenCalled();
+    expect(payload.update).not.toHaveBeenCalled();
+  });
+});
+
 describe('deleteGallery', () => {
   it('存在する id を access を効かせて削除し、何を消したかを返す', async () => {
     const { payload, deps } = createDeps();

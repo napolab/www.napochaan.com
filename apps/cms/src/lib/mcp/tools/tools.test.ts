@@ -227,6 +227,19 @@ describe('createPost', () => {
     expect(payload.create).not.toHaveBeenCalled();
   });
 
+  it('rejects a video thumbnail before any media alt sync', async () => {
+    const { payload, deps } = createDeps();
+    payload.findByID.mockResolvedValue({ id: 99, mimeType: 'video/mp4' });
+    mockMediaLookup(payload, [{ id: 5, alt: '古い説明' }]);
+    const handlers = createBlogToolHandlers(deps);
+    const result = await handlers.createPost({ title: 't', slug: 's', excerpt: 'e', thumbnailMediaID: 99, bodyMarkdown: '![media:5](新しい説明)' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('thumbnailMediaID=99 は動画(video/mp4)');
+    expect(payload.update).not.toHaveBeenCalled();
+    expect(payload.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a duplicate slug with a recovery hint and does not create', async () => {
     const { payload, deps } = createDeps();
     payload.findByID.mockResolvedValue({ id: 5 }); // thumbnail exists
@@ -344,6 +357,43 @@ describe('createPost with image-row', () => {
 
     expect(result.isError).toBe(true);
     expect(payload.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('video media in image-only slots', () => {
+  it('rejects a video image-row cell and points to the standalone placeholder', async () => {
+    const { payload, deps } = createDeps();
+    payload.findByID.mockImplementation(async ({ id }: { id: number }) => ({ id, mimeType: id === 6 ? 'video/webm' : 'image/png' }));
+    const handlers = createBlogToolHandlers(deps);
+    const result = await handlers.createPost({ title: 't', slug: 'ir', excerpt: 'e', thumbnailMediaID: 5, bodyMarkdown: FENCE });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('image-row の media id=6 は動画(video/webm)');
+    expect(result.content[0]?.text).toContain('![media:6](alt)');
+    expect(payload.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a video thumbnail on updatePost', async () => {
+    const { payload, deps } = createDeps();
+    payload.findByID.mockImplementation(async ({ collection, id }: { collection: string; id: number }) => (collection === 'media' ? { id, mimeType: 'video/mp4' } : { id, body: paragraphBody() }));
+    const handlers = createBlogToolHandlers(deps);
+    const result = await handlers.updatePost({ id: 4, thumbnailMediaID: 99 });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('thumbnailMediaID=99 は動画(video/mp4)');
+    expect(payload.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a video written as a standalone body placeholder', async () => {
+    const { payload, deps } = createDeps();
+    payload.findByID.mockResolvedValue({ id: 5, mimeType: 'image/png' });
+    mockMediaLookup(payload, [{ id: 7, alt: 'ライブの様子' }]);
+    payload.create.mockResolvedValue({ id: 1, slug: 'v' });
+    const handlers = createBlogToolHandlers(deps);
+    const result = await handlers.createPost({ title: 't', slug: 'v', excerpt: 'e', thumbnailMediaID: 5, bodyMarkdown: '![media:7](ライブの様子)' });
+
+    expect(result.isError).toBeUndefined();
+    expect(payload.create).toHaveBeenCalled();
   });
 });
 
@@ -534,9 +584,9 @@ describe('I/O snapshot', () => {
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toMatchInlineSnapshot(`
       "本文に生 URL の画像参照があります。画像は ![media:<id>](alt) 参照で書いてください:
-      - ![a](/api/media/file/known.jpeg): media id=42 の画像です。![media:42](既存のalt) に置き換えて再送してください。
-      - ![b](/api/media/file/unknown.png): 対応する media(unknown.png)が見つかりません。upload_media で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。
-      - ![c](https://example.com/ext.png): 外部 URL は使えません。upload_media で画像を登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。"
+      - ![a](/api/media/file/known.jpeg): media id=42 として登録済みです。![media:42](既存のalt) に置き換えて再送してください。
+      - ![b](/api/media/file/unknown.png): 対応する media(unknown.png)が見つかりません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。
+      - ![c](https://example.com/ext.png): 外部 URL は使えません。upload_media(動画は create_upload_url)で登録し、返された placeholder(![media:<id>](alt))をそのまま貼ってください。"
     `);
   });
 
@@ -791,6 +841,33 @@ describe('uploadMedia', () => {
     expect(result.content[0]?.text).toContain('![media:42](x)');
   });
 
+  it.each([
+    ['base64', { base64: Buffer.from('mp4-bytes').toString('base64') }],
+    ['url', { url: 'https://example.com/clip.mp4' }],
+  ])('rejects a video filename given as %s with a hint naming create_upload_url, before reading the source', async (_label, source) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('must not fetch'));
+    const { payload, deps } = createDeps();
+    const result = await createBlogToolHandlers(deps).uploadMedia({ ...source, alt: 'x', filename: 'clip.mp4' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('create_upload_url');
+    expect(result.content[0]?.text).toContain('clip.mp4');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(payload.create).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('rejects a URL that answers with a video behind an image filename', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('mp4', { headers: { 'content-type': 'video/mp4' } }));
+    const { payload, deps } = createDeps();
+    const result = await createBlogToolHandlers(deps).uploadMedia({ url: 'https://example.com/clip', alt: 'x', filename: 'x.png' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('create_upload_url');
+    expect(payload.create).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
   it('fails without url or base64', async () => {
     const { deps } = createDeps();
     const handlers = createBlogToolHandlers(deps);
@@ -968,6 +1045,35 @@ describe('createUploadURL', () => {
 
     const parsed = JSON.parse(result.content[0]?.text ?? '{}') as { uploadURL: string };
     expect(parsed.uploadURL.startsWith('https://cms-stg.napochaan.com/api/media-upload?')).toBe(true);
+  });
+
+  it.each(['clip.mp4', 'clip.webm'])('issues a URL for %s and states the 30MB video cap', async (filename) => {
+    const { deps } = createDeps();
+
+    const result = await createBlogToolHandlers(deps).createUploadURL({ filename, alt: 'ライブの様子' });
+
+    expect(result.isError).toBeUndefined();
+    const parsed = JSON.parse(result.content[0]?.text ?? '{}') as { uploadURL: string; note: string };
+    expect(new URL(parsed.uploadURL).searchParams.get('filename')).toBe(filename);
+    expect(parsed.note).toContain('上限 30MB');
+    expect(parsed.note).not.toContain('10MB');
+  });
+
+  it('states the 10MB cap for an image', async () => {
+    const { deps } = createDeps();
+
+    const result = await createBlogToolHandlers(deps).createUploadURL({ filename: 'cover.png', alt: 'テスト画像' });
+
+    expect(result.content[0]?.text).toContain('上限 10MB');
+  });
+
+  it('lists the video extensions when it rejects an unsupported one', async () => {
+    const { deps } = createDeps();
+
+    const result = await createBlogToolHandlers(deps).createUploadURL({ filename: 'clip.mov', alt: 'ライブの様子' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('mp4/webm');
   });
 
   it('rejects a filename with an unresolvable extension', async () => {

@@ -1,17 +1,19 @@
 import { err as errResult, errAsync, fromPromise, fromThrowable, ok as okResult, okAsync } from 'neverthrow';
 
-import { BodyValidationError, MediaNotFoundError, PayloadOperationError, UnsupportedBlockError } from '../../../errors';
+import { BodyValidationError, PayloadOperationError, UnsupportedBlockError } from '../../../errors';
 import { blockSyntaxHelp, extractBlockMediaIDs, hasNonRoundTrippableTables, hasUnsupportedBlocks, validateBlockFences } from '../../../markdown';
 import { mapTextSegments, splitCodeFences } from '../../../markdown/code-fences';
 import { hasNonEmptyParens, isRoundTrippableAlt, parseInlineNodes, serializeImageRef, serializeInlineNodes } from '../../../markdown/image-ref';
 import { applyLinkNewTabPolicy } from '../../../markdown/link-newtab';
 import { tableSyntaxHelp, validateTableSyntax } from '../../../markdown/table-syntax';
 import { createRawRefHint } from '../../raw-ref-hints';
+import { createFindMedia, verifyImageMedia } from '../image-media';
 
 import type { McpToolError } from '../../../errors';
 import type { MarkdownCodec } from '../../../markdown';
 import type { ImageNode, ImageRef, InlineNode } from '../../../markdown/image-ref';
 import type { MediaHit } from '../../raw-ref-hints';
+import type { FindMedia } from '../image-media';
 import type { Blog, User } from '@payload-types';
 import type { Result, ResultAsync } from 'neverthrow';
 import type { Payload } from 'payload';
@@ -33,9 +35,10 @@ export type LexicalBody = Blog['body'];
 export const BODY_MARKDOWN_HELP = [
   '本文 Markdown。見出し・リスト・強調・リンク等の標準 Markdown が使える。',
   '画像は必ず media 参照で書く: ![media:<id>](alt)。alt は必須で、画像の内容を具体的に説明する日本語テキスト(ファイル名の流用は不可、")" は使えない)。',
-  'alt を書き換えて保存すると media 側の alt が更新され、その画像を使う全記事に反映される。',
-  '生 URL 画像(![alt](https://...))は不可 — 先に upload_media で登録すること。サイト内 media URL は拒否時のエラーが対応する media id と置き換え先を提示する。',
-  '既存の画像を使うときは list_media で id と alt を確認する。',
+  '動画(mp4 / webm)も同じ ![media:<id>](alt) を単独行に書く。公開ページではプレーヤーになり、alt がキャプションと読み上げ名になる。動画の登録は create_upload_url(上限 30MB)で行う。image-row の中には入れられない。',
+  'alt を書き換えて保存すると media 側の alt が更新され、その media を使う全記事に反映される。',
+  '生 URL 画像(![alt](https://...))は不可 — 先に upload_media(動画は create_upload_url)で登録すること。サイト内 media URL は拒否時のエラーが対応する media id と置き換え先を提示する。',
+  '既存の画像・動画を使うときは list_media で id と alt を確認する。',
   'リンクは [テキスト](URL) 形式で書く(裸の URL はリンクにならない)。外部サイトへのリンクは自動で別タブ(newTab)になり、サイト内リンクは相対 URL(/blog/... 等)で書くと同タブになる。target 指定の構文はない。',
   '',
   blockSyntaxHelp(),
@@ -44,27 +47,24 @@ export const BODY_MARKDOWN_HELP = [
   'なお image-row フェンス内セルの括弧は caption であり alt ではない(セルの alt は media 側の alt が使われる)。',
 ].join('\n');
 
-export type VerifyMediaExists = (id: number) => ResultAsync<boolean, PayloadOperationError>;
 type ToLexicalSafe<TBody extends LexicalBody> = (markdown: string) => Result<TBody, PayloadOperationError>;
 type ToMarkdownSafe<TBody extends LexicalBody> = (data: TBody) => Result<string, PayloadOperationError>;
 type FindMediaByFilename = (filename: string) => ResultAsync<MediaHit | undefined, PayloadOperationError>;
 type FindMediaAltsByIDs = (ids: number[]) => ResultAsync<ReadonlyMap<number, string>, PayloadOperationError>;
 
-export const verifyMediaExistsOrFail = (verifyMediaExists: VerifyMediaExists, id: number, notFoundMessage: string): ResultAsync<void, MediaNotFoundError | PayloadOperationError> =>
-  verifyMediaExists(id).andThen((exists) => (exists ? okAsync(undefined) : errAsync(new MediaNotFoundError(notFoundMessage))));
-
-const verifyAllMediaExist = (verifyMediaExists: VerifyMediaExists, ids: number[]): ResultAsync<void, McpToolError> => {
+const verifyImageRowCells = (findMedia: FindMedia, ids: number[]): ResultAsync<void, McpToolError> => {
   const [firstID, ...restIDs] = ids;
   if (firstID === undefined) return okAsync(undefined);
-  return verifyMediaExistsOrFail(verifyMediaExists, firstID, `image-row の media id=${firstID} が存在しません。upload_media で作成した id を使ってください。`).andThen(() =>
-    verifyAllMediaExist(verifyMediaExists, restIDs),
+  return verifyImageMedia(findMedia, { id: firstID, slot: `image-row の media id=${firstID}`, notFoundHint: 'upload_media で作成した id を使ってください。' }).andThen(() =>
+    verifyImageRowCells(findMedia, restIDs),
   );
 };
 
-export const verifyThumbnailIfProvided = (verifyMediaExists: VerifyMediaExists, thumbnailMediaID: number | undefined): ResultAsync<void, McpToolError> => {
-  if (thumbnailMediaID === undefined) return okAsync(undefined);
-  return verifyMediaExistsOrFail(verifyMediaExists, thumbnailMediaID, `thumbnailMediaID=${thumbnailMediaID} の media が存在しません。`);
-};
+export const verifyThumbnail = (findMedia: FindMedia, thumbnailMediaID: number): ResultAsync<void, McpToolError> =>
+  verifyImageMedia(findMedia, { id: thumbnailMediaID, slot: `thumbnailMediaID=${thumbnailMediaID}`, notFoundHint: 'upload_media で作成した id を指定してください。' });
+
+export const verifyThumbnailIfProvided = (findMedia: FindMedia, thumbnailMediaID: number | undefined): ResultAsync<void, McpToolError> =>
+  thumbnailMediaID === undefined ? okAsync(undefined) : verifyThumbnail(findMedia, thumbnailMediaID);
 
 // ===== image-ref ノードパイプライン(parse -> transform/collect -> serialize) =====
 // フェンス外の text セグメントだけを image-ref パーサに通す薄い合成層。個々の変換
@@ -166,9 +166,9 @@ const fillPlaceholderAlts = (markdown: string, altByID: ReadonlyMap<number, stri
 // 空括弧のみマッチするため、Lexical 変換直前に必ず通す)。
 const stripPlaceholderAlts = (markdown: string): string => transformImageRefs(markdown, (ref) => (ref.kind === 'placeholder' ? { ...ref, alt: '' } : undefined));
 
-// 本文 Markdown の生URL画像参照 + image-row フェンス構造 + cell media 実在性を検証し、
+// 本文 Markdown の生URL画像参照 + image-row フェンス構造 + cell media(実在する画像か)を検証し、
 // 問題があれば LLM 向け回復指示メッセージを持つ Result を返す。
-const validateBodyMarkdown = (bodyMarkdown: string, verifyMediaExists: VerifyMediaExists, findMediaByFilename: FindMediaByFilename): ResultAsync<void, McpToolError> => {
+const validateBodyMarkdown = (bodyMarkdown: string, findMedia: FindMedia, findMediaByFilename: FindMediaByFilename): ResultAsync<void, McpToolError> => {
   const rawRefNodes = collectRawImageRefNodes(bodyMarkdown);
   if (rawRefNodes.length > 0) {
     return collectMediaFileHits(bodyMarkdown, findMediaByFilename).andThen((hitByFilename) => {
@@ -183,7 +183,7 @@ const validateBodyMarkdown = (bodyMarkdown: string, verifyMediaExists: VerifyMed
   if (firstTableError !== undefined) return errAsync(new BodyValidationError(firstTableError));
 
   const mediaIDs = [...new Set(extractBlockMediaIDs(bodyMarkdown))];
-  return verifyAllMediaExist(verifyMediaExists, mediaIDs);
+  return verifyImageRowCells(findMedia, mediaIDs);
 };
 
 // media id → 書かれた alt の対応表を蓄積する reduce ステップ(`let` 禁止)。
@@ -216,7 +216,7 @@ const validatePlaceholderAlts = (bodyMarkdown: string): Result<ReadonlyMap<numbe
   if (firstEmptyID !== undefined) {
     return errResult(
       new BodyValidationError(
-        `![media:${firstEmptyID}]() の alt が空です。画像の内容を具体的に説明する alt を括弧内に書いてください(例: ![media:${firstEmptyID}](ライブ会場で撮った VJ ブースの写真))。対象: media id=${emptyIDs.join(', ')}`,
+        `![media:${firstEmptyID}]() の alt が空です。画像・動画の内容を具体的に説明する alt を括弧内に書いてください(例: ![media:${firstEmptyID}](ライブ会場で撮った VJ ブースの写真))。対象: media id=${emptyIDs.join(', ')}`,
       ),
     );
   }
@@ -317,8 +317,8 @@ export type BodyPipeline<TBody extends LexicalBody> = {
   resolveNextBody: (bodyMarkdown: string | undefined, currentBody: TBody | undefined) => ResultAsync<NextBody<TBody>, McpToolError>;
   // get 系ツール: 本文を Markdown に正規化して返す(本文なしは空文字、往復不能なら warning)。
   buildBodyPayload: (body: TBody | undefined) => ResultAsync<BodyPayload, McpToolError>;
-  // thumbnail 等、本文外の media 実在確認に呼び出し側が使う。
-  verifyMediaExists: VerifyMediaExists;
+  // thumbnail 等、本文外の media 検証に呼び出し側が使う。
+  findMedia: FindMedia;
 };
 
 export const createBodyPipeline = <TBody extends LexicalBody>(deps: BodyPipelineDeps<TBody>): BodyPipeline<TBody> => {
@@ -335,10 +335,7 @@ export const createBodyPipeline = <TBody extends LexicalBody>(deps: BodyPipeline
     (cause) => new PayloadOperationError('Lexical → Markdown 変換に失敗しました', { cause }),
   );
 
-  const verifyMediaExists: VerifyMediaExists = (id) =>
-    fromPromise(payload.findByID({ collection: 'media', id, disableErrors: true, overrideAccess: false, user }), (cause) => new PayloadOperationError('media 取得に失敗しました', { cause })).map(
-      (media) => media !== null,
-    );
+  const findMedia = createFindMedia(payload, user);
 
   const findMediaByFilename: FindMediaByFilename = (filename) =>
     fromPromise(
@@ -392,7 +389,11 @@ export const createBodyPipeline = <TBody extends LexicalBody>(deps: BodyPipeline
       const missingIDs = ids.filter((id) => !docAltByID.has(id));
       const [firstMissingID] = missingIDs;
       if (firstMissingID !== undefined) {
-        return errAsync(new BodyValidationError(`本文が参照する media id=${missingIDs.join(', ')} が存在しません。list_media で既存画像を確認するか、upload_media で登録してください。`));
+        return errAsync(
+          new BodyValidationError(
+            `本文が参照する media id=${missingIDs.join(', ')} が存在しません。list_media で既存の media を確認するか、upload_media(動画は create_upload_url)で登録してください。`,
+          ),
+        );
       }
       const diffs = [...writtenAltByID].filter(([id, alt]) => docAltByID.get(id) !== alt);
       return updateMediaAltsSequentially(diffs);
@@ -402,7 +403,7 @@ export const createBodyPipeline = <TBody extends LexicalBody>(deps: BodyPipeline
   // bodyMarkdown の全検証 → media doc alt 同期 → alt を空括弧に戻して Lexical 変換。
   // create 系 / update 系共通の body 保存パイプライン。
   const prepareBody: PrepareBody<TBody> = (bodyMarkdown) =>
-    validateBodyMarkdown(bodyMarkdown, verifyMediaExists, findMediaByFilename)
+    validateBodyMarkdown(bodyMarkdown, findMedia, findMediaByFilename)
       .andThen(() => validatePlaceholderAlts(bodyMarkdown))
       .andThen((writtenAltByID) => syncMediaAlts(writtenAltByID))
       .andThen(() => toLexicalSafe(stripPlaceholderAlts(bodyMarkdown)))
@@ -424,6 +425,6 @@ export const createBodyPipeline = <TBody extends LexicalBody>(deps: BodyPipeline
     prepareBody,
     resolveNextBody: (bodyMarkdown, currentBody) => resolveNextBody(bodyMarkdown, currentBody, prepareBody, wording),
     buildBodyPayload,
-    verifyMediaExists,
+    findMedia,
   };
 };

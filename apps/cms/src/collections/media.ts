@@ -12,7 +12,8 @@ export const Media: CollectionConfig = {
     group: 'システム',
   },
   upload: {
-    mimeTypes: ['image/*', 'application/pdf'],
+    // 動画は本文の upload node から native player で再生する。ブラウザが共通に再生できる 2 形式だけ受ける。
+    mimeTypes: ['image/*', 'application/pdf', 'video/mp4', 'video/webm'],
   },
   access: {
     read: () => true,

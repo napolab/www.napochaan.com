@@ -126,7 +126,7 @@ export const createWorkToolHandlers = (deps: WorkToolDeps) => {
 
   // 本文パイプライン(検証 / alt 同期 / Lexical 往復 / newTab)は blog と共用の shared モジュール。
   // works は body 任意なので、Payload の null は `?? undefined` で境界を揃えてから渡す。
-  const { prepareBody, resolveNextBody, buildBodyPayload, verifyMediaExists } = createBodyPipeline<WorkBody>({ payload, user, codec, siteBaseUrl: webOrigin, wording: WORK_UNEDITABLE_WORDING });
+  const { prepareBody, resolveNextBody, buildBodyPayload, findMedia } = createBodyPipeline<WorkBody>({ payload, user, codec, siteBaseUrl: webOrigin, wording: WORK_UNEDITABLE_WORDING });
 
   // create 系: bodyMarkdown 省略なら本文なし(codec を呼ばない)、指定されていれば prepareBody。
   const prepareBodyIfProvided = (bodyMarkdown: string | undefined): ResultAsync<WorkBody | undefined, McpToolError> => (bodyMarkdown === undefined ? okAsync(undefined) : prepareBody(bodyMarkdown));
@@ -182,7 +182,7 @@ export const createWorkToolHandlers = (deps: WorkToolDeps) => {
       // 副作用を持つため、date / thumbnail / slug の失敗しうる検証を先に済ませ、
       // 不正入力で create が失敗した際に alt 変更だけが残るのを避ける(blog の createPost と同じ理由)。
       parseDate(input.date)
-        .andThen(() => verifyThumbnailIfProvided(verifyMediaExists, input.thumbnailMediaID))
+        .andThen(() => verifyThumbnailIfProvided(findMedia, input.thumbnailMediaID))
         .andThen(() => requireSlugAvailable(payload, 'works', input.slug, 'update_work'))
         .andThen(() => prepareBodyIfProvided(input.bodyMarkdown))
         .andThen((body) =>
@@ -228,8 +228,8 @@ export const createWorkToolHandlers = (deps: WorkToolDeps) => {
       bodyMarkdown?: string;
     }): Promise<ToolResult> =>
       parseDateIfProvided(input.date)
-        // thumbnail は number のときだけ実在確認する(null = 外す、undefined = 変更なし)。
-        .andThen(() => verifyThumbnailIfProvided(verifyMediaExists, input.thumbnailMediaID ?? undefined))
+        // thumbnail は number のときだけ検証する(null = 外す、undefined = 変更なし)。
+        .andThen(() => verifyThumbnailIfProvided(findMedia, input.thumbnailMediaID ?? undefined))
         .andThen(() => findWork({ kind: 'id', id: input.id }))
         .andThen(requireWork)
         .andThen((current) => resolveNextBody(input.bodyMarkdown, current.body ?? undefined))

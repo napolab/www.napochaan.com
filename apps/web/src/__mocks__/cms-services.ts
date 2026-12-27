@@ -35,7 +35,7 @@ export const createFakeCMSServices = (overrides: Partial<CMSServices> = {}): CMS
   logs: { list: async () => [fakeLogManualItem], draftList: async () => [fakeLogManualItem] },
   profile: { get: async () => fakeProfile },
   home: { get: async () => fakeHome },
-  media: { file: async () => undefined },
+  media: { stat: async () => undefined, file: async () => undefined },
   preview: { verify: (secret) => secret === FAKE_PREVIEW_SECRET },
   ...overrides,
 });

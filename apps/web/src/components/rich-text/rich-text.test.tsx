@@ -252,6 +252,20 @@ describe('RichText', () => {
     await expect.element(page.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('renders a video upload as a native player with no lightbox button', async () => {
+    const videoDoc = { url: 'https://cdn.example.com/live.mp4', filename: 'live.mp4', mimeType: 'video/mp4', alt: 'ライブの様子' };
+    const { container } = await render(<RichText data={state([upload(videoDoc, null)])} />);
+    await expect.element(page.getByLabelText('ライブの様子')).toBeInTheDocument();
+    expect(container.querySelector('figure > figcaption')?.textContent).toBe('ライブの様子');
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('keeps a PDF upload as a file link', async () => {
+    render(<RichText data={state([upload({ url: 'https://cdn.example.com/a.pdf', filename: 'a.pdf', mimeType: 'application/pdf', alt: 'x' }, null)])} />);
+    await expect.element(page.getByRole('link', { name: 'a.pdf' })).toHaveAttribute('href', 'https://cdn.example.com/a.pdf');
+  });
+
   // Code block (blockType 'Code') rendering is covered in
   // src/components/rich-text/converters/code/code.test.tsx — its converter
   // returns an async Server Component, which react-dom's client renderer used

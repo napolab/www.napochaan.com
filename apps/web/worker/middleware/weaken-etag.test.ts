@@ -38,6 +38,15 @@ describe('weakenETag middleware', () => {
     expect(response.headers.get('ETag')).toBe('W/"abc123"');
   });
 
+  // If-Range needs a strong validator (RFC 9110 13.1.5), and the edge never compresses video.
+  it.each(['video/mp4', 'video/webm'])('keeps the strong ETag of a %s response so If-Range can match', async (contentType) => {
+    const app = buildApp(() => new Response('bytes', { status: 206, headers: { ETag: '"abc123"', 'Content-Type': contentType } }));
+
+    const response = await app.request('/');
+
+    expect(response.headers.get('ETag')).toBe('"abc123"');
+  });
+
   it('returns the original response untouched when no ETag is present', async () => {
     // The identity path matters beyond performance: rebuilding a Response drops
     // non-standard properties (e.g. `webSocket` on upgrade responses from the

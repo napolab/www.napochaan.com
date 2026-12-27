@@ -8,7 +8,7 @@ import { ValidationError } from 'payload';
 import { z } from 'zod';
 
 import { EmptyUploadBodyError, formatPayloadValidationError, MimeTypeError, PayloadOperationError, UnknownUploadUserError, UploadURLExpiredError, UploadURLSignatureError } from '@lib/mcp/errors';
-import { MAX_UPLOAD_BYTES, resolveMimetypeFromFilename, verifyUploadURLParams } from '@lib/mcp/upload-url';
+import { isVideoFilename, MAX_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, resolveMimetypeFromFilename, verifyUploadURLParams } from '@lib/mcp/upload-url';
 import { getPayloadClient } from '@lib/payload/client';
 
 import type { Media, User } from '@payload-types';
@@ -22,12 +22,15 @@ import type { Payload } from 'payload';
 
 const MISSING_PARAM_MESSAGE = 'user, exp, filename, alt, sig は全て必須です。create_upload_url で発行した URL をそのまま使用してください。';
 const INVALID_NUMBER_MESSAGE = 'user, exp は数値で指定してください。create_upload_url で発行した URL をそのまま使用してください。';
-const MIME_TYPE_MESSAGE = 'filename の拡張子から MIME type を特定できません(対応: jpg / jpeg / png / webp / gif / avif)。正しい拡張子付きの filename で create_upload_url を発行し直してください。';
+const MIME_TYPE_MESSAGE =
+  'filename の拡張子から MIME type を特定できません(対応: jpg / jpeg / png / webp / gif / avif / mp4 / webm)。正しい拡張子付きの filename で create_upload_url を発行し直してください。';
 const TOO_LARGE_MESSAGE = '画像が大きすぎます(上限 10MB)。縮小・圧縮してから再実行してください。';
-const EMPTY_BODY_MESSAGE = 'ファイルが空です。画像データを body にセットして再送してください。';
+const VIDEO_TOO_LARGE_MESSAGE = '動画が大きすぎます(上限 30MB)。長さ・解像度・ビットレートを下げて再エンコードしてから再実行してください。';
+const EMPTY_BODY_MESSAGE = 'ファイルが空です。画像・動画のデータを body にセットして再送してください。';
 const UNKNOWN_USER_MESSAGE = '指定された user が見つかりません。create_upload_url を発行したユーザーで再実行してください。';
 const INTERNAL_ERROR_MESSAGE = '内部エラーが発生しました。時間をおいて再実行してください。';
 const SUCCESS_NOTE = '本文にはこの placeholder をそのまま貼る。thumbnail には id を thumbnailMediaID に渡す。';
+const VIDEO_SUCCESS_NOTE = '本文にはこの placeholder をそのまま貼る(公開ページでは動画プレーヤーになる)。動画は thumbnail / gallery / image-row には使えない。';
 
 // user / exp は「数字のみの文字列」を要求する(z.coerce.number は不使用 — parseFloat 等の
 // 緩い変換規則を経由させず、桁の見た目どおりの値だけを受理するため)。
@@ -131,6 +134,9 @@ const toUploadErrorResponse = (c: Context, error: UploadRouteError): Response =>
   return c.json({ error: formatted.message }, formatted.status);
 };
 
+const limitImageBody = bodyLimit({ maxSize: MAX_UPLOAD_BYTES, onError: (c) => c.json({ error: TOO_LARGE_MESSAGE }, 413) });
+const limitVideoBody = bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES, onError: (c) => c.json({ error: VIDEO_TOO_LARGE_MESSAGE }, 413) });
+
 const app = new Hono();
 
 app.post(
@@ -152,7 +158,8 @@ app.post(
       (error) => toUploadErrorResponse(c, error),
     );
   },
-  bodyLimit({ maxSize: MAX_UPLOAD_BYTES, onError: (c) => c.json({ error: TOO_LARGE_MESSAGE }, 413) }),
+  // 上限は署名検証を通った filename の拡張子で選ぶ(body を読む前に決まる)。
+  (c, next) => (isVideoFilename(c.req.valid('query').filename) ? limitVideoBody(c, next) : limitImageBody(c, next)),
   async (c) => {
     const parsed = c.req.valid('query');
     const data = await c.req.arrayBuffer();
@@ -172,7 +179,7 @@ app.post(
               id: media.id,
               placeholder: `![media:${media.id}](${parsed.alt})`,
               url: media.url ?? undefined,
-              note: SUCCESS_NOTE,
+              note: isVideoFilename(parsed.filename) ? VIDEO_SUCCESS_NOTE : SUCCESS_NOTE,
             },
             201,
           ),

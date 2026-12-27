@@ -5,9 +5,9 @@ import { dayjs } from '@utils/dayjs';
 
 import { ImageFetchError, ImageURLError, InvalidInputError, MimeTypeError, PayloadOperationError, PostNotFoundError, UploadTooLargeError } from '../errors';
 import { isRoundTrippableAlt } from '../markdown/image-ref';
-import { MAX_UPLOAD_BYTES, UPLOAD_URL_TTL_SECONDS, resolveMimetypeFromFilename, signUploadURLParams } from '../upload-url';
+import { isVideoFilename, isVideoMimetype, MAX_UPLOAD_BYTES, UPLOAD_URL_TTL_SECONDS, resolveMimetypeFromFilename, signUploadURLParams } from '../upload-url';
 
-import { BODY_MARKDOWN_HELP, buildBodyPatch, createBodyPipeline, verifyMediaExistsOrFail, verifyThumbnailIfProvided } from './shared/body-pipeline';
+import { BODY_MARKDOWN_HELP, buildBodyPatch, createBodyPipeline, verifyThumbnail, verifyThumbnailIfProvided } from './shared/body-pipeline';
 import { requireSlugAvailable } from './shared/require-slug-available';
 import { ok, toToolError } from './shared/tool-result';
 
@@ -103,18 +103,34 @@ const parseUploadInput = (input: { url?: string; base64?: string }): Result<Uplo
 
 const MIME_TYPE_ERROR_MESSAGE = 'MIME type を特定できません。filename に拡張子(jpg/png/webp/gif/avif)を付けて再実行してください。';
 
+const UPLOAD_URL_MIME_TYPE_ERROR_MESSAGE = 'MIME type を特定できません。filename に拡張子(画像: jpg/png/webp/gif/avif、動画: mp4/webm)を付けて再実行してください。';
+
+// upload_media は画像専用。動画は上限 30MB の create_upload_url に回す(base64 / URL 経由では受けない)。
+const videoRejection = (filename: string): MimeTypeError =>
+  new MimeTypeError(
+    `upload_media は画像専用で、動画は受け付けません。create_upload_url に動画の filename(mp4 / webm、上限 30MB)と alt を渡し、返る curlExample で手元のファイルをアップロードしてください(URL の動画は先に手元へ保存する)。該当: ${filename}`,
+  );
+
+const rejectVideoFilename = (filename: string): Result<void, MimeTypeError> => (isVideoFilename(filename) ? errResult(videoRejection(filename)) : okResult(undefined));
+
 const resolveUploadMimetype = (source: UploadSource, filename: string): Result<string, MimeTypeError> => {
   const mimetype = source.mimetype ?? resolveMimetypeFromFilename(filename);
   if (mimetype === undefined) {
     return errResult(new MimeTypeError(MIME_TYPE_ERROR_MESSAGE));
   }
+  if (isVideoMimetype(mimetype)) return errResult(videoRejection(filename));
   return okResult(mimetype);
 };
 
 // create_upload_url は実バイトを持たないため resolveUploadMimetype(source ベース)は使えず、
 // 拡張子だけを見て事前に拒否する(実際の MIME 判定は POST /api/media-upload 側で行う)。
 const validateUploadFilenameExtension = (filename: string): Result<void, MimeTypeError> =>
-  resolveMimetypeFromFilename(filename) === undefined ? errResult(new MimeTypeError(MIME_TYPE_ERROR_MESSAGE)) : okResult(undefined);
+  resolveMimetypeFromFilename(filename) === undefined ? errResult(new MimeTypeError(UPLOAD_URL_MIME_TYPE_ERROR_MESSAGE)) : okResult(undefined);
+
+const IMAGE_UPLOAD_URL_NOTE =
+  'シェルで curlExample を実行する(@ の後を実ファイルパスに置換)。成功レスポンスの placeholder を本文にそのまま貼り、thumbnail には id を使う。上限 10MB、URL は発行から 10 分で失効。ワンタイムではないが期限内のみ有効。';
+const VIDEO_UPLOAD_URL_NOTE =
+  'シェルで curlExample を実行する(@ の後を実ファイルパスに置換)。成功レスポンスの placeholder(![media:<id>](alt)、画像と同じ形)を本文にそのまま貼ると、公開ページで動画プレーヤーになる。thumbnail / gallery / image-row には使えない。上限 30MB、URL は発行から 10 分で失効。ワンタイムではないが期限内のみ有効。';
 
 const isPrivateIPv4 = (hostname: string): boolean => {
   const octets = hostname.split('.');
@@ -245,7 +261,7 @@ export const createBlogToolHandlers = (deps: BlogToolDeps) => {
   // 本文パイプライン(検証 / alt 同期 / Lexical 往復 / newTab)は works と共用の shared モジュール。
   // blog の body は公開時には必須だが draft では null があり得る(BlogDraftDoc)ので、
   // works と同じく `?? undefined` で境界を揃えてから buildBodyPayload / resolveNextBody に渡す。
-  const { prepareBody, resolveNextBody, buildBodyPayload, verifyMediaExists } = createBodyPipeline({ payload, user, codec, siteBaseUrl: webOrigin });
+  const { prepareBody, resolveNextBody, buildBodyPayload, findMedia } = createBodyPipeline({ payload, user, codec, siteBaseUrl: webOrigin });
 
   // depth: 0 で読む — 既定 depth だと body 内の upload node が media doc に populate
   // され、convertLexicalToMarkdown が生 URL(![alt](url))として書き出してしまう。
@@ -328,6 +344,7 @@ export const createBlogToolHandlers = (deps: BlogToolDeps) => {
 
     uploadMedia: (input: { url?: string; base64?: string; alt: string; filename: string }): Promise<ToolResult> =>
       validateUploadAlt(input.alt)
+        .andThen(() => rejectVideoFilename(input.filename))
         .asyncAndThen(() => resolveUploadSource(input))
         .andThen((source) => resolveUploadMimetype(source, input.filename).map((mimetype) => ({ source, mimetype })))
         .andThen(({ source, mimetype }) =>
@@ -367,8 +384,8 @@ export const createBlogToolHandlers = (deps: BlogToolDeps) => {
             uploadURL,
             method: 'POST',
             expiresAt: dayjs.unix(exp).tz('Asia/Tokyo').format(),
-            curlExample: `curl -sS -X POST --data-binary @<ローカル画像のパス> '${uploadURL}'`,
-            note: 'シェルで curlExample を実行する(@ の後を実ファイルパスに置換)。成功レスポンスの placeholder を本文にそのまま貼り、thumbnail には id を使う。上限 10MB、URL は発行から 10 分で失効。ワンタイムではないが期限内のみ有効。',
+            curlExample: `curl -sS -X POST --data-binary @<ローカルファイルのパス> '${uploadURL}'`,
+            note: isVideoFilename(input.filename) ? VIDEO_UPLOAD_URL_NOTE : IMAGE_UPLOAD_URL_NOTE,
           };
         })
         .match(ok, toToolError),
@@ -378,7 +395,7 @@ export const createBlogToolHandlers = (deps: BlogToolDeps) => {
       // コミットする副作用を持つため、先に body を用意すると不正な thumbnailMediaID で
       // create が失敗した際に alt 変更だけが残ってしまう(update_post と揃えた順序)。
       // slug 重複チェックも同様に prepareBody より前 — 重複時に alt 副作用を走らせない。
-      verifyMediaExistsOrFail(verifyMediaExists, input.thumbnailMediaID, `thumbnailMediaID=${input.thumbnailMediaID} の media が存在しません。upload_media で作成した id を指定してください。`)
+      verifyThumbnail(findMedia, input.thumbnailMediaID)
         .andThen(() => requireSlugAvailable(payload, 'blog', input.slug, 'update_post'))
         .andThen(() => prepareBody(input.bodyMarkdown))
         .andThen((body) =>
@@ -413,7 +430,7 @@ export const createBlogToolHandlers = (deps: BlogToolDeps) => {
     updatePost: (input: { id: number; title?: string; slug?: string; excerpt?: string; thumbnailMediaID?: number; bodyMarkdown?: string; publishedAt?: string }): Promise<ToolResult> =>
       findPost({ kind: 'id', id: input.id })
         .andThen((current) => (current === null ? errAsync(new PostNotFoundError('記事が見つかりません。list_posts で id を確認してください。')) : okAsync(current)))
-        .andThen((current) => verifyThumbnailIfProvided(verifyMediaExists, input.thumbnailMediaID).map(() => current))
+        .andThen((current) => verifyThumbnailIfProvided(findMedia, input.thumbnailMediaID).map(() => current))
         .andThen((current) => resolveNextBody(input.bodyMarkdown, current.body ?? undefined))
         .andThen((nextBody) =>
           fromPromise(
@@ -507,7 +524,7 @@ export const registerBlogTools = (server: McpServer, deps: BlogToolDeps): void =
     {
       title: 'media 一覧',
       description:
-        '登録済み media(画像)を新しい順に一覧する。search で filename / alt の部分一致検索。本文に既存画像を使うときはここで id と alt を確認し、返された placeholder(![media:<id>](alt))をそのまま貼る。',
+        '登録済み media(画像・動画。mimeType で区別)を新しい順に一覧する。search で filename / alt の部分一致検索。本文に既存の画像・動画を使うときはここで id と alt を確認し、返された placeholder(![media:<id>](alt))をそのまま貼る。',
       inputSchema: {
         search: z.string().min(1).optional().describe('filename / alt の部分一致キーワード。省略時は全件(新しい順)'),
         limit: z.number().int().min(1).max(50).optional().describe('最大件数(default 20)'),
@@ -536,7 +553,7 @@ export const registerBlogTools = (server: McpServer, deps: BlogToolDeps): void =
     {
       title: '画像アップロード',
       description:
-        '画像を media コレクションに登録し、本文用プレースホルダ ![media:<id>](alt) と thumbnail 用の id を返す。本文への画像埋め込み・thumbnail 指定の前に必ずこれを使う。サイズ上限は 10MB(超過時はエラーになるため事前に縮小・圧縮すること)。ローカルファイルパスから上げたい場合は create_upload_url を使う。',
+        '画像を media コレクションに登録し、本文用プレースホルダ ![media:<id>](alt) と thumbnail 用の id を返す。本文への画像埋め込み・thumbnail 指定の前に必ずこれを使う。サイズ上限は 10MB(超過時はエラーになるため事前に縮小・圧縮すること)。動画(mp4 / webm)は受け付けないので create_upload_url を使う。ローカルファイルパスから上げたい場合は create_upload_url を使う。',
       inputSchema: {
         url: z.string().url().optional().describe('取得元 URL(url か base64 のどちらか必須。ダウンロードサイズ上限 10MB)'),
         base64: z.string().optional().describe('画像バイナリの base64(デコード後サイズ上限 10MB)'),
@@ -553,9 +570,9 @@ export const registerBlogTools = (server: McpServer, deps: BlogToolDeps): void =
     {
       title: 'ローカルファイル用 upload URL 発行',
       description:
-        'URL でも base64 でも渡せない手元のファイルを上げるときに使う。返る curlExample を Bash で実行するとアップロードされ、レスポンスに media id と placeholder が返る。url/base64 を直接渡せる場合は upload_media を使う。',
+        'URL でも base64 でも渡せない手元のファイルと、動画(mp4 / webm)を上げるときに使う。返る curlExample を Bash で実行するとアップロードされ、レスポンスに media id と placeholder が返る。動画も画像と同じ ![media:<id>](alt) を本文に貼れば公開ページで再生できる。上限は画像 10MB・動画 30MB。画像の url/base64 を直接渡せる場合は upload_media を使う。',
       inputSchema: {
-        filename: z.string().min(1).describe('拡張子付きファイル名。jpg/jpeg/png/webp/gif/avif のみ'),
+        filename: z.string().min(1).describe('拡張子付きファイル名。画像は jpg/jpeg/png/webp/gif/avif、動画は mp4/webm のみ'),
         alt: z.string().min(1).refine(isRoundTrippableAlt, ALT_CLOSE_PAREN_MESSAGE).describe('代替テキスト(必須。半角 ")" は使用不可 — 全角「）」を使うこと)'),
       },
       annotations: { destructiveHint: false },
