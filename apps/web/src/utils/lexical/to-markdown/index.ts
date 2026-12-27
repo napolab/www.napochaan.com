@@ -174,9 +174,20 @@ const imageMarkdown = (media: PopulatedMedia, caption: string | undefined, opts:
   return label === '' ? line : `${line}\n*${label}*`;
 };
 
+const escapeLinkLabel = (label: string): string => label.replace(/([\\[\]])/g, '\\$1');
+
+// Markdown has no video syntax, so a video is a link. Its label follows the caption rule
+// of converters/upload (caption, else alt).
+const videoMarkdown = (media: PopulatedMedia, caption: string | undefined, opts: LexicalToMarkdownOptions): string => {
+  const label = [caption, media.alt, media.filename].find((value) => value !== undefined && value !== '') ?? media.url;
+
+  return `[${escapeLinkLabel(label)}](${absolutize(media.url, opts)})`;
+};
+
 const renderUpload = (node: unknown, opts: LexicalToMarkdownOptions): string | undefined => {
   const media = populatedMediaOf(isObject(node) ? node.value : undefined);
   if (media === undefined) return undefined;
+  if (media.mimeType.startsWith('video/')) return videoMarkdown(media, stringOf(isObject(node) ? node.fields : undefined, 'caption'), opts);
   if (!media.mimeType.startsWith('image')) return `[${media.filename ?? media.url}](${absolutize(media.url, opts)})`;
 
   return imageMarkdown(media, stringOf(isObject(node) ? node.fields : undefined, 'caption'), opts);

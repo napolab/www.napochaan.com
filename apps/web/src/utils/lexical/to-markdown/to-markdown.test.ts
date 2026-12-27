@@ -152,6 +152,20 @@ describe('lexicalToMarkdown: upload & image-row', () => {
     expect(lexicalToMarkdown(body, opts)).toBe('[tool.zip](https://example.com/api/media/file/tool.zip)');
   });
 
+  const video = { url: '/api/media/file/live.mp4', alt: 'ライブの様子', mimeType: 'video/mp4', filename: 'live.mp4' };
+
+  it.each([
+    ['its caption', video, { caption: '渋谷にて' }, '渋谷にて'],
+    ['its alt without a caption', video, null, 'ライブの様子'],
+    ['its filename without caption and alt', { ...video, alt: '' }, null, 'live.mp4'],
+  ])('renders a video upload as a link labelled by %s, never as an image', (_label, value, fields, expected) => {
+    expect(lexicalToMarkdown(state({ type: 'upload', value, fields }), opts)).toBe(`[${expected}](https://example.com/api/media/file/live.mp4)`);
+  });
+
+  it('escapes brackets in a video label so the link stays intact', () => {
+    expect(lexicalToMarkdown(state({ type: 'upload', value: video, fields: { caption: 'a [b] c' } }), opts)).toBe('[a \\[b\\] c](https://example.com/api/media/file/live.mp4)');
+  });
+
   it('renders image-row block cells as stacked images', () => {
     const body = state({
       type: 'block',

@@ -42,6 +42,11 @@ describe('segmentRichText', () => {
     expect(segment.figure).toEqual({ src: '/m/a.jpg', alt: 'alt a', width: 640, height: 360, caption: 'cap' });
   });
 
+  it('keeps a video upload in the static run (the native player needs no client leaf)', () => {
+    const segments = segmentRichText(doc([paragraph('a'), upload({ url: '/m/a.mp4', filename: 'a.mp4', alt: 'v', mimeType: 'video/mp4' }), paragraph('b')]));
+    expect(segments.map((segment) => segment.kind)).toEqual(['static']);
+  });
+
   it('splits out image rows with their populated cells and drops an empty row', () => {
     const segments = segmentRichText(doc([imageRow([{ image: media, caption: 'one' }, { image: 7 }]), imageRow([{ image: 3 }])]));
     expect(segments).toHaveLength(1);

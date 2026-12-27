@@ -64,6 +64,25 @@ describe('rich-text.astro', () => {
     expect(html).toContain('>cap</figcaption>');
   });
 
+  it('renders a video upload as a static native player between its siblings, with no island', async () => {
+    const video = {
+      type: 'upload',
+      value: { url: '/m/a.mp4', filename: 'a.mp4', alt: 'alt v', mimeType: 'video/mp4' },
+      fields: { caption: 'cap' },
+      relationTo: 'media',
+      version: 3,
+      format: '',
+      id: 'v',
+    };
+    const html = await render([paragraph('before'), video, paragraph('after')]);
+    expect(html).toMatch(/<video [^>]*src="\/m\/a\.mp4#t=0\.001"/);
+    expect(html).toMatch(/<video [^>]*aria-label="alt v"/);
+    expect(html).toMatch(/<video [^>]*controls/);
+    expect(html).toContain('>cap</figcaption>');
+    expect(html).not.toContain('<astro-island');
+    expect(topLevelTags(html)).toEqual(['p', 'figure', 'div', 'p']);
+  });
+
   it('renders an image row as a row of zoomable figures', async () => {
     const html = await render([
       { type: 'block', fields: { id: 'r', blockType: 'image-row', cells: [{ image: media, caption: 'one' }, { image: { ...media, url: '/m/b.jpg' } }] }, format: '', version: 2 },
