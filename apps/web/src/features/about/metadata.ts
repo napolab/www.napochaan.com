@@ -16,12 +16,14 @@ export const buildAboutDescription = (tagline: string | undefined): string => {
 };
 
 // Port of the Next about `generateMetadata`.
-export const resolveAboutMetadata = (profile: Profile | undefined): MetadataInput =>
-  resolveSectionMetadata({
+export const resolveAboutMetadata = (profile: Profile | undefined): MetadataInput => ({
+  ...resolveSectionMetadata({
     docTitle: 'about',
     absoluteTitle: ABOUT_TITLE,
     description: buildAboutDescription(profile?.tagline),
     path: '/about',
     markdown: '/about.md',
     breadcrumb: true,
-  });
+  }),
+  structuredData: { type: 'profilePage', name: ABOUT_TITLE },
+});

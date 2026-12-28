@@ -128,7 +128,19 @@ describe('/ (home)', () => {
           name: 'napochaan',
           description: 'DJ・VJ・グラフィック・デジタル制作を行う napochaan の個人サイト。出演・リリース・制作実績(works)、お知らせ、ブログ、活動ログ、ギャラリーをまとめています。',
         },
-        { '@type': 'Person', name: 'napochaan', sameAs: ['https://x.com/naporin24690', 'https://github.com/naporin0624', 'https://zenn.dev/naporin24690', 'https://booth2booth.com'] },
+        {
+          '@type': 'Person',
+          name: 'napochaan',
+          alternateName: ['naporitan', 'naporin'],
+          sameAs: [
+            'https://x.com/naporin24690',
+            'https://github.com/naporin0624',
+            'https://zenn.dev/naporin24690',
+            'https://booth2booth.com',
+            'https://projectprisma.club',
+            'https://www.studiognu.org',
+          ],
+        },
       ],
     });
   });

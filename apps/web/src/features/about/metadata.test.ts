@@ -24,4 +24,8 @@ describe('about metadata', () => {
       { name: 'about', path: '/about' },
     ]);
   });
+
+  it('emits ProfilePage structured data', () => {
+    expect(resolveAboutMetadata(undefined).structuredData).toMatchObject({ type: 'profilePage' });
+  });
 });

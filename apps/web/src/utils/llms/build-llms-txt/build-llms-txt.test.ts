@@ -67,4 +67,35 @@ describe('buildLLMsTxt', () => {
     expect(text).toContain(`${baseUrl}/blog/rss.xml`);
     expect(text).toContain(`${baseUrl}/works/rss.xml`);
   });
+
+  it('enriches the summary with who napochaan is, keeping the tagline first', () => {
+    const text = buildLLMsTxt({ baseUrl, news, blog, works, profile });
+    expect(text).toContain('> a one-line tagline DJ・VJ・グラフィック・Web 開発を行う napochaan（naporitan）の個人サイト。');
+  });
+
+  it('links external news to their own url and never to a 404 detail page', () => {
+    const external: readonly NewsItem[] = [
+      { id: 'n2', slug: 'ext', date: '2026-06-02', category: 'release', title: 'External', url: 'https://example.com/x' },
+      { id: 'n3', slug: 'rel', date: '2026-06-03', category: 'info', title: 'Relative', url: '/works' },
+    ];
+    const text = buildLLMsTxt({ baseUrl, news: [...external, ...news], blog, works, profile });
+    expect(text).toContain('- [External](https://example.com/x)');
+    expect(text).toContain(`- [Relative](${baseUrl}/works)`);
+    expect(text).not.toContain(`${baseUrl}/news/ext`);
+    expect(text).not.toContain(`${baseUrl}/news/rel`);
+    expect(text).toContain(`- [News Headline](${baseUrl}/news/news-headline)`);
+  });
+
+  it('adds the work description folded to one line', () => {
+    const described: readonly WorkRow[] = [{ ...works[0]!, description: 'line one\nline two' }];
+    const text = buildLLMsTxt({ baseUrl, news, blog, works: described, profile });
+    expect(text).toContain(`- [Work Headline](${baseUrl}/works/work-headline): DJ · 2026 — line one line two`);
+  });
+
+  it('lists up to 20 works', () => {
+    const many: readonly WorkRow[] = Array.from({ length: 25 }, (_, i) => ({ ...works[0]!, id: `w${i}`, slug: `w-${i}`, title: `Work ${i}` }));
+    const text = buildLLMsTxt({ baseUrl, news, blog, works: many, profile });
+    expect(text).toContain('[Work 19]');
+    expect(text).not.toContain('[Work 20]');
+  });
 });
