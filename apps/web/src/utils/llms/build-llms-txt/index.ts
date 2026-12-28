@@ -1,3 +1,4 @@
+import { resolveNewsURL } from '../../../features/news/lib/resolve-news-url';
 import { privacy } from '../../../features/privacy/content';
 
 import type { Profile } from '../../../features/about/profile';
@@ -13,14 +14,25 @@ type BuildLLMsTxtArgs = {
   profile?: Profile;
 };
 
-const FALLBACK_SUMMARY = 'napochaan のポートフォリオサイト — 制作・出演・公開のアーカイブ。';
+const IDENTITY = 'DJ・VJ・グラフィック・Web 開発を行う napochaan（naporitan）の個人サイト。';
+const FALLBACK_SUMMARY = `${IDENTITY}制作・出演・公開のアーカイブ。`;
 const LATEST_LIMIT = 10;
+const WORKS_LIMIT = 20;
 
 const summaryFor = (profile?: Profile): string => {
   if (profile === undefined) return FALLBACK_SUMMARY;
   if (profile.tagline === '') return FALLBACK_SUMMARY;
 
-  return profile.tagline;
+  return `${profile.tagline} ${IDENTITY}`;
+};
+
+// Works notes are one line: `type · year`, plus the description with line breaks folded to spaces.
+const workNote = (work: WorkRow): string => {
+  const head = `${work.type} · ${work.year}`;
+  const description = (work.description ?? '').replace(/\s+/g, ' ').trim();
+  if (description === '') return head;
+
+  return `${head} — ${description}`;
 };
 
 // One markdown bullet: `- [title](url): note` — the note is omitted when empty.
@@ -46,9 +58,9 @@ const feedsSection = (baseUrl: string): string =>
   ]);
 
 export const buildLLMsTxt = ({ baseUrl, news, blog, works, profile }: BuildLLMsTxtArgs): string => {
-  const newsLines = news.slice(0, LATEST_LIMIT).map((item) => bulletLink(item.title, `${baseUrl}/news/${item.slug}`, `${item.date} · ${item.category}`));
+  const newsLines = news.slice(0, LATEST_LIMIT).map((item) => bulletLink(item.title, resolveNewsURL(item, baseUrl), `${item.date} · ${item.category}`));
   const blogLines = blog.slice(0, LATEST_LIMIT).map((post) => bulletLink(post.title, `${baseUrl}/blog/${post.slug}`, post.excerpt));
-  const worksLines = works.slice(0, LATEST_LIMIT).map((work) => bulletLink(work.title, `${baseUrl}/works/${work.slug}`, `${work.type} · ${work.year}`));
+  const worksLines = works.slice(0, WORKS_LIMIT).map((work) => bulletLink(work.title, `${baseUrl}/works/${work.slug}`, workNote(work)));
 
   const sections = [
     '# napochaan',

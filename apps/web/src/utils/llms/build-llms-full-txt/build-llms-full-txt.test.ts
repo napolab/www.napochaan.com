@@ -85,4 +85,27 @@ describe('buildLLMsFullTxt', () => {
     expect(text).toContain('# napochaan');
     expect(text).toContain('News Headline');
   });
+
+  it('includes the work description and plain-text body', () => {
+    const described: readonly WorkRow[] = [{ ...works[0]!, description: 'work summary', body: bodyOf('work body text') }];
+    const text = buildLLMsFullTxt({ baseUrl, news, blog, works: described, profile });
+    expect(text).toContain(`DJ · 2026 · ${baseUrl}/works/work-headline\n\nwork summary\n\nwork body text`);
+  });
+
+  it('omits empty description / body for works', () => {
+    const text = buildLLMsFullTxt({ baseUrl, news, blog, works, profile });
+    expect(text).toContain(`### Work Headline\nDJ · 2026 · ${baseUrl}/works/work-headline\n\n## News`);
+  });
+
+  it('links external news to their own url and never to a 404 detail page', () => {
+    const external: readonly NewsItem[] = [
+      { id: 'n2', slug: 'ext', date: '2026-06-02', category: 'release', title: 'External', url: 'https://example.com/x' },
+      { id: 'n3', slug: 'rel', date: '2026-06-03', category: 'info', title: 'Relative', url: '/works' },
+    ];
+    const text = buildLLMsFullTxt({ baseUrl, news: external, blog, works, profile });
+    expect(text).toContain('2026-06-02 · release · https://example.com/x');
+    expect(text).toContain(`2026-06-03 · info · ${baseUrl}/works`);
+    expect(text).not.toContain(`${baseUrl}/news/ext`);
+    expect(text).not.toContain(`${baseUrl}/news/rel`);
+  });
 });

@@ -34,9 +34,33 @@ describe('buildJSONLD — home', () => {
   it('lists the owner profiles as sameAs, independent of the /contact direct list', () => {
     const person = '@graph' in graph ? graph['@graph'][1] : undefined;
     expect(person).toMatchObject({
-      sameAs: ['https://x.com/naporin24690', 'https://github.com/naporin0624', 'https://zenn.dev/naporin24690', 'https://booth2booth.com'],
+      sameAs: ['https://x.com/naporin24690', 'https://github.com/naporin0624', 'https://zenn.dev/naporin24690', 'https://booth2booth.com', 'https://projectprisma.club', 'https://www.studiognu.org'],
     });
     expect(JSON.stringify(graph)).not.toContain('mailto:');
+  });
+
+  it('lists the alternate spellings of the owner name', () => {
+    const person = '@graph' in graph ? graph['@graph'][1] : undefined;
+    expect(person).toMatchObject({ alternateName: ['naporitan', 'naporin'] });
+  });
+});
+
+describe('buildJSONLD — profilePage', () => {
+  const ld = buildJSONLD({ type: 'profilePage', name: 'about' }, { origin: ORIGIN, url: `${ORIGIN}/about`, description: 'about desc', image: undefined });
+
+  it('is a ProfilePage of the WebSite whose mainEntity is the shared #person', () => {
+    expect(ld).toMatchObject({
+      '@type': 'ProfilePage',
+      name: 'about',
+      url: `${ORIGIN}/about`,
+      isPartOf: { '@id': `${ORIGIN}/#website` },
+      mainEntity: {
+        '@type': 'Person',
+        '@id': `${ORIGIN}/#person`,
+        alternateName: ['naporitan', 'naporin'],
+        sameAs: expect.arrayContaining(['https://projectprisma.club', 'https://www.studiognu.org']),
+      },
+    });
   });
 });
 
@@ -88,7 +112,7 @@ describe('buildJSONLD — collectionPage', () => {
     expect(buildJSONLD({ type: 'collectionPage', name: 'log' }, collection)).not.toHaveProperty('mainEntity');
     const items = Array.from({ length: 60 }, (_, i) => ({ name: `w${i}`, path: `/works/w${i}` }));
     const node = buildJSONLD({ type: 'collectionPage', name: 'works', items }, collection);
-    expect('mainEntity' in node && node.mainEntity?.itemListElement).toHaveLength(50);
+    expect('@type' in node && node['@type'] === 'CollectionPage' && node.mainEntity?.itemListElement).toHaveLength(50);
   });
 });
 

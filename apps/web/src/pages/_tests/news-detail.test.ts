@@ -43,11 +43,10 @@ describe('/news/[slug]', () => {
     expect(html).toContain('href="/news"');
   });
 
-  // As in Next, the neighbours come from the unfiltered list: an external item is linked
-  // as `/news/<slug>` although that page 404s.
-  it('keeps an external neighbour in prev / next', async () => {
+  // An external item has no detail page (it 404s), so it is never offered as prev / next.
+  it('leaves an external neighbour out of prev / next', async () => {
     const html = await (await render('news-20')).text();
-    expect(html).toContain('href="/news/ext-item"');
+    expect(html).not.toContain('href="/news/ext-item"');
   });
 
   it('hydrates only client leaves (QuoteShare wraps the body, ShareBar, scramble / copy-hash leaves)', async () => {

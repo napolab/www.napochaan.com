@@ -1,5 +1,7 @@
 import { extractPlainText } from '@utils/lexical/extract-plain-text';
 
+import { resolveNewsURL } from '../../../features/news/lib/resolve-news-url';
+
 import type { Profile } from '../../../features/about/profile';
 import type { Post } from '../../../features/blog/post';
 import type { NewsItem } from '../../../features/news/news-item';
@@ -35,7 +37,7 @@ const aboutSection = (profile?: Profile): string => {
 };
 
 const newsEntry = (baseUrl: string, item: NewsItem): string => {
-  const url = `${baseUrl}/news/${item.slug}`;
+  const url = resolveNewsURL(item, baseUrl);
   const body = extractPlainText(item.body ?? undefined);
   const lines = [`### ${item.title}`, `${item.date} · ${item.category} · ${url}`];
   if (body === '') return lines.join('\n');
@@ -55,7 +57,13 @@ const blogEntry = (baseUrl: string, post: Post): string => {
 const workEntry = (baseUrl: string, work: WorkRow): string => {
   const url = `${baseUrl}/works/${work.slug}`;
 
-  return [`### ${work.title}`, `${work.type} · ${work.year} · ${url}`].join('\n');
+  const body = extractPlainText(work.body ?? undefined);
+  const description = work.description ?? '';
+  const lines = [`### ${work.title}`, `${work.type} · ${work.year} · ${url}`];
+  const blocks = [description, body].filter((value) => value !== '');
+  if (blocks.length === 0) return lines.join('\n');
+
+  return [...lines, ...blocks.flatMap((block) => ['', block])].join('\n');
 };
 
 const listSection = (heading: string, entries: readonly string[]): string => {

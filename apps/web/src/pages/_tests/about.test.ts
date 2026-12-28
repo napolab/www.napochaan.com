@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import NotFoundPage from '../404.astro';
 import AboutPage from '../about.astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
+import { jsonLDOf } from '../../test-utils/json-ld';
 import { CLIENT_LEAF_ISLANDS, mainIslandsOf, mainLeafElementsOf, mainScrambleTextCountOf } from '../../test-utils/island-parity';
 
 import type { Profile } from '../../features/about/profile';
@@ -38,6 +39,21 @@ describe('/about', () => {
     expect(html).toContain('<meta name="description" content="おそろしき、なんでも屋。 napochaan のプロフィール。');
     expect(html).toContain('"@type":"BreadcrumbList"');
     expect(html).toContain('<link rel="alternate" type="text/markdown" href="http://localhost:8788/about.md" title="about"');
+  });
+
+  it('emits the shared #person as a ProfilePage mainEntity', async () => {
+    const lds = jsonLDOf(await render());
+    expect(lds).toContainEqual(
+      expect.objectContaining({
+        '@type': 'ProfilePage',
+        mainEntity: expect.objectContaining({
+          '@type': 'Person',
+          '@id': `${ORIGIN}/#person`,
+          alternateName: ['naporitan', 'naporin'],
+          sameAs: expect.arrayContaining(['https://projectprisma.club', 'https://www.studiognu.org']),
+        }),
+      }),
+    );
   });
 
   it('renders the masthead name as the only h1 inside main#main-content', async () => {

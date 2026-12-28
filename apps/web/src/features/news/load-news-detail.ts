@@ -14,7 +14,8 @@ export type NewsDetail = {
 // The detail page's data: the item and its neighbours in the full published list.
 // `undefined` → the route's 404: a missing item, or an external-link item, which exists
 // in the CMS but points off-site (`item.url`) and has no internal detail page. The
-// neighbours come from the unfiltered list, as in Next, so one can be external.
+// neighbours come from the published list with external-link items left out
+// (`adjacentNews`), so the prev/next links never point at a 404.
 export const loadNewsDetail = async (slug: string): Promise<NewsDetail | undefined> => {
   const item = await findNewsBySlug(slug);
   if (item === undefined || isExternalNews(item)) return undefined;

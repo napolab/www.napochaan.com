@@ -9,6 +9,7 @@ import { profileLinks } from '../../../features/home/profile-links';
 
 export type StructuredDataInput =
   | { type: 'home' }
+  | { type: 'profilePage'; name: string }
   | { type: 'blogPosting'; headline: string; datePublished: string; dateModified?: string }
   | { type: 'creativeWork'; name: string; dateCreated?: string; dateModified?: string }
   | { type: 'collectionPage'; name: string; items?: readonly CollectionItem[] };
@@ -52,11 +53,23 @@ type WebSiteNode = {
 
 type PersonNode = PersonRef & {
   '@id': string;
+  alternateName: readonly string[];
   description: string;
   jobTitle: string;
   knowsAbout: readonly string[];
   image: string;
   sameAs: readonly string[];
+};
+
+type ProfilePageNode = {
+  '@context': string;
+  '@type': 'ProfilePage';
+  name: string;
+  description: string;
+  url: string;
+  inLanguage: string;
+  isPartOf: IDRef;
+  mainEntity: PersonNode;
 };
 
 type HomeGraph = { '@context': string; '@graph': [WebSiteNode, PersonNode] };
@@ -113,7 +126,7 @@ type BreadcrumbListNode = {
   itemListElement: { '@type': 'ListItem'; position: number; name: string; item: string }[];
 };
 
-export type JSONLD = HomeGraph | BlogPostingNode | CreativeWorkNode | CollectionPageNode | BreadcrumbListNode;
+export type JSONLD = HomeGraph | ProfilePageNode | BlogPostingNode | CreativeWorkNode | CollectionPageNode | BreadcrumbListNode;
 
 const personID = (origin: string): string => `${origin}/#person`;
 
@@ -121,7 +134,33 @@ const websiteID = (origin: string): string => `${origin}/#website`;
 
 const author = (origin: string): PersonRef => ({ '@type': 'Person', '@id': personID(origin), name: SITE_NAME, url: origin });
 
+// Other spellings the owner goes by, so engines merge them into the one entity.
+const ALTERNATE_NAMES = ['naporitan', 'naporin'] as const;
+
 const unique = (values: readonly string[]): string[] => [...new Set(values)];
+
+// The site owner entity, shared by the home graph and the /about ProfilePage so both
+// emit the same `#person` node.
+const buildPerson = (page: StructuredDataPage): PersonNode => ({
+  ...author(page.origin),
+  alternateName: ALTERNATE_NAMES,
+  description: `${homeCopyDefaults.now}。${homeCopyDefaults.likes}`,
+  jobTitle: homeCopyDefaults.now,
+  knowsAbout: unique([...homeCopyDefaults.skills, ...EXTRA_KNOWS_ABOUT]),
+  image: `${page.origin}/icon.png`,
+  sameAs: profileLinks,
+});
+
+const buildProfilePage = (input: Extract<StructuredDataInput, { type: 'profilePage' }>, page: StructuredDataPage): ProfilePageNode => ({
+  '@context': CONTEXT,
+  '@type': 'ProfilePage',
+  name: input.name,
+  description: page.description,
+  url: page.url,
+  inLanguage: LANGUAGE,
+  isPartOf: { '@id': websiteID(page.origin) },
+  mainEntity: buildPerson(page),
+});
 
 const buildHome = (page: StructuredDataPage): HomeGraph => ({
   '@context': CONTEXT,
@@ -135,14 +174,7 @@ const buildHome = (page: StructuredDataPage): HomeGraph => ({
       inLanguage: LANGUAGE,
       publisher: { '@id': personID(page.origin) },
     },
-    {
-      ...author(page.origin),
-      description: `${homeCopyDefaults.now}。${homeCopyDefaults.likes}`,
-      jobTitle: homeCopyDefaults.now,
-      knowsAbout: unique([...homeCopyDefaults.skills, ...EXTRA_KNOWS_ABOUT]),
-      image: `${page.origin}/icon.png`,
-      sameAs: profileLinks,
-    },
+    buildPerson(page),
   ],
 });
 
@@ -204,6 +236,8 @@ export const buildJSONLD = (input: StructuredDataInput, page: StructuredDataPage
   switch (input.type) {
     case 'home':
       return buildHome(page);
+    case 'profilePage':
+      return buildProfilePage(input, page);
     case 'blogPosting':
       return buildBlogPosting(input, page);
     case 'creativeWork':
