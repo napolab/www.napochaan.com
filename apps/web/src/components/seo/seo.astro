@@ -50,3 +50,4 @@ const { openGraph, twitter } = metadata;
 {metadata.icons.map((icon) => <link rel={icon.rel} href={icon.href} type={icon.type} sizes={icon.sizes} />)}
 {metadata.jsonLD !== undefined && <script type="application/ld+json" set:html={serializeJSONLD(metadata.jsonLD)} />}
 {metadata.breadcrumbLD !== undefined && <script type="application/ld+json" set:html={serializeJSONLD(metadata.breadcrumbLD)} />}
+{metadata.videoLDs.map((videoLD) => <script type="application/ld+json" set:html={serializeJSONLD(videoLD)} />)}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { blogFeed } from './blog-fixtures';
+import { expectedVideoNodes, videoBody } from './video-fixtures';
 import NotFoundPage from '../404.astro';
 import BlogDetailPage from '../blog/[slug].astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
@@ -106,5 +107,30 @@ describe('/blog/[slug]', () => {
       publisher: { '@id': 'http://localhost:8788/#person' },
       isPartOf: { '@id': 'http://localhost:8788/#website' },
     });
+  });
+
+  it('emits no VideoObject for a body without uploaded videos', async () => {
+    const nodes = jsonLDOf(await (await render('a.b')).text());
+    expect(nodes.filter((node) => (node as { '@type'?: string })['@type'] === 'VideoObject')).toEqual([]);
+  });
+
+  it('emits one VideoObject per distinct uploaded video, thumbnailed by the og image', async () => {
+    const base = blogFeed.find((post) => post.slug === 'a.b');
+    if (base === undefined) throw new Error('fixture a.b missing');
+    const withVideo: Post = { ...base, slug: 'with-video', body: videoBody };
+    findBlogList.mockResolvedValue([withVideo, ...blogFeed]);
+    findBlogBySlug.mockImplementation(async (wanted) => (wanted === 'with-video' ? withVideo : undefined));
+    vi.stubEnv('BASE_URL', 'https://napochaan.com');
+    const html = await (await renderPage(BlogDetailPage, '/blog/with-video', { '/404': NotFoundPage }, { slug: 'with-video' })).text();
+    const videos = jsonLDOf(html).filter((node) => (node as { '@type'?: string })['@type'] === 'VideoObject');
+    expect(videos).toHaveLength(2);
+    expect(videos).toMatchObject(
+      expectedVideoNodes({
+        image: 'http://localhost:8788/blog/with-video/opengraph-image-fx5gi7',
+        title: `${withVideo.title} — napochaan`,
+        description: expect.any(String) as unknown as string,
+        date: withVideo.date,
+      }),
+    );
   });
 });

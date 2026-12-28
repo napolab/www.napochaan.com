@@ -1,3 +1,4 @@
+import { extractVideos } from '@utils/lexical/extract-videos';
 import { ogImageEntry } from '@utils/og/og-image-route';
 import { resolveDetailMetadata } from '@utils/seo/resolve-detail-metadata';
 import { resolveSectionMetadata } from '@utils/seo/resolve-section-metadata';
@@ -49,6 +50,7 @@ export const workDetailMetadata = (work: WorkRow, slug: string): Metadata => {
   return {
     ...metadata,
     structuredData: { type: 'creativeWork', name: work.title, dateCreated: work.date, dateModified: work.updatedAt },
+    videos: extractVideos(work.body),
     openGraph: { ...metadata.openGraph, images: [ogImageEntry('works', slug)] },
   };
 };

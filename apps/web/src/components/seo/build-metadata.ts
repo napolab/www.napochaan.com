@@ -1,5 +1,5 @@
 import { isProductionHost } from '@utils/is-production-host';
-import { buildBreadcrumbJSONLD, buildJSONLD } from '@utils/seo/json-ld';
+import { buildBreadcrumbJSONLD, buildJSONLD, buildVideoObjectJSONLD } from '@utils/seo/json-ld';
 
 import type { JSONLD } from '@utils/seo/json-ld';
 import type { Metadata } from '@utils/seo/metadata';
@@ -68,6 +68,8 @@ export type ResolvedMetadata = {
   };
   // schema.org JSON-LD, only for pages that pass `structuredData`.
   jsonLD: JSONLD | undefined;
+  // One VideoObject JSON-LD per uploaded video, empty when the page has none.
+  videoLDs: JSONLD[];
   // BreadcrumbList JSON-LD, only for pages that pass `breadcrumb`.
   breadcrumbLD: JSONLD | undefined;
 };
@@ -172,6 +174,19 @@ const resolveBreadcrumb = (input: MetadataInput, origin: string): JSONLD | undef
   return buildBreadcrumbJSONLD(input.breadcrumb.map((item) => ({ name: item.name, url: absolute(item.path, origin) })));
 };
 
+const resolveVideos = (input: MetadataInput, origin: string, title: string, description: string, openGraph: ResolvedMetadata['openGraph']): JSONLD[] => {
+  const page = { origin, url: resolveCanonical(input, origin) ?? openGraph.url, description, image: openGraph.images[0]?.url };
+  const pageDate = openGraph.publishedTime ?? openGraph.modifiedTime;
+
+  return (input.videos ?? []).flatMap((video) => {
+    const uploadDate = video.uploadDate ?? pageDate;
+    // uploadDate is required by Google: with no date anywhere, emit nothing rather than invalid data.
+    if (uploadDate === undefined) return [];
+
+    return [buildVideoObjectJSONLD({ url: video.url, name: video.name ?? title, description: video.description ?? description, uploadDate }, page)];
+  });
+};
+
 export const buildMetadata = (input: MetadataInput, origin: string): ResolvedMetadata => {
   const openGraph = resolveOpenGraph(input, origin);
   const description = normalizeText(input.description ?? SITE_DESCRIPTION);
@@ -186,6 +201,7 @@ export const buildMetadata = (input: MetadataInput, origin: string): ResolvedMet
     openGraph: openGraph.description === undefined ? openGraph : { ...openGraph, description: normalizeText(openGraph.description) },
     twitter: resolveTwitter(input, origin, input.openGraph === undefined ? [] : openGraph.images),
     jsonLD: resolveJSONLD(input, origin, description, openGraph),
+    videoLDs: resolveVideos(input, origin, openGraph.title, description, openGraph),
     breadcrumbLD: resolveBreadcrumb(input, origin),
   };
 };

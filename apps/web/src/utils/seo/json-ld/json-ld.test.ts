@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { homeCopyDefaults } from '../../../features/home/home-copy-defaults';
 
-import { buildJSONLD, serializeJSONLD } from './index';
+import { buildJSONLD, buildVideoObjectJSONLD, serializeJSONLD } from './index';
 
 const ORIGIN = 'https://www.napochaan.com';
 
@@ -173,5 +173,33 @@ describe('serializeJSONLD', () => {
     expect(serialized).not.toContain('<');
     expect(serialized).toContain('\\u003c/script>');
     expect(JSON.parse(serialized)).toEqual(value);
+  });
+});
+
+describe('buildVideoObjectJSONLD', () => {
+  const video = { url: '/api/media/file/a.mp4', name: 'clip', description: 'a clip', uploadDate: '2026-03-04' };
+
+  it('emits every field Google requires, absolutised and linked to the site entities', () => {
+    expect(buildVideoObjectJSONLD(video, page)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'VideoObject',
+      name: 'clip',
+      description: 'a clip',
+      thumbnailUrl: page.image,
+      uploadDate: '2026-03-04T00:00:00+09:00',
+      contentUrl: `${ORIGIN}/api/media/file/a.mp4`,
+      inLanguage: 'ja',
+      publisher: { '@id': `${ORIGIN}/#person` },
+      isPartOf: { '@id': `${ORIGIN}/#website` },
+    });
+  });
+
+  it('keeps a full ISO timestamp and an absolute contentUrl as they are', () => {
+    const node = buildVideoObjectJSONLD({ ...video, url: 'https://cdn.example/a.mp4', uploadDate: '2026-03-04T05:06:07.000Z' }, page);
+    expect(node).toMatchObject({ uploadDate: '2026-03-04T05:06:07.000Z', contentUrl: 'https://cdn.example/a.mp4' });
+  });
+
+  it('falls back to /og-default.png when the page has no image', () => {
+    expect(buildVideoObjectJSONLD(video, { ...page, image: undefined })).toMatchObject({ thumbnailUrl: `${ORIGIN}/og-default.png` });
   });
 });
