@@ -1,3 +1,4 @@
+import { extractVideos } from '@utils/lexical/extract-videos';
 import { ogImageEntry } from '@utils/og/og-image-route';
 import { resolveDetailMetadata } from '@utils/seo/resolve-detail-metadata';
 import { resolveSectionMetadata } from '@utils/seo/resolve-section-metadata';
@@ -47,6 +48,7 @@ export const newsDetailMetadata = (item: NewsItem, slug: string): Metadata => {
   return {
     ...metadata,
     structuredData: { type: 'blogPosting', headline: item.title, datePublished: item.date, dateModified: item.updatedAt },
+    videos: extractVideos(item.body),
     openGraph: { ...metadata.openGraph, images: [ogImageEntry('news', slug)] },
   };
 };

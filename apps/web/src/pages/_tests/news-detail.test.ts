@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { findNewsFixture, newsFeed } from './news-fixtures';
+import { expectedVideoNodes, videoBody } from './video-fixtures';
 import NotFoundPage from '../404.astro';
 import NewsDetailPage from '../news/[slug].astro';
 import { ORIGIN, renderPage } from '../../test-utils/astro-container';
@@ -8,7 +9,10 @@ import { CLIENT_LEAF_ISLANDS, mainIslandsOf, mainLeafElementsOf } from '../../te
 import { jsonLDOf } from '../../test-utils/json-ld';
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
-vi.mock('@lib/cms/news', () => ({ findNewsList: vi.fn(async () => newsFeed), findNewsBySlug: vi.fn(findNewsFixture) }));
+vi.mock('@lib/cms/news', () => ({
+  findNewsList: vi.fn(async () => newsFeed),
+  findNewsBySlug: vi.fn(async (slug: string) => (slug === 'with-video' ? { ...(await findNewsFixture('a.b')), slug, body: videoBody } : findNewsFixture(slug))),
+}));
 
 const render = async (slug: string): Promise<Response> => {
   vi.stubEnv('BASE_URL', 'https://napochaan.com');
@@ -85,5 +89,19 @@ describe('/news/[slug]', () => {
       publisher: { '@id': 'http://localhost:8788/#person' },
       isPartOf: { '@id': 'http://localhost:8788/#website' },
     });
+  });
+
+  it('emits no VideoObject for a body without uploaded videos', async () => {
+    const nodes = jsonLDOf(await (await render('a.b')).text());
+    expect(nodes.filter((node) => (node as { '@type'?: string })['@type'] === 'VideoObject')).toEqual([]);
+  });
+
+  it('emits one VideoObject per distinct uploaded video, thumbnailed by the og image', async () => {
+    const nodes = jsonLDOf(await (await render('with-video')).text());
+    const videos = nodes.filter((node) => (node as { '@type'?: string })['@type'] === 'VideoObject');
+    expect(videos).toHaveLength(2);
+    expect(videos).toMatchObject(
+      expectedVideoNodes({ image: 'http://localhost:8788/news/with-video/opengraph-image-5nvrt4', title: 'Dotted News — napochaan', description: 'lead', date: '2026-04-10' }),
+    );
   });
 });

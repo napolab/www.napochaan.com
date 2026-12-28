@@ -20,6 +20,10 @@ export type CollectionItem = { name: string; path: string };
 // Longest ItemList emitted (the biggest archive page is 50 works).
 export const COLLECTION_ITEM_LIMIT = 50;
 
+// One uploaded video of a detail page, already defaulted by buildMetadata (name /
+// description / uploadDate fall back to the page's own). `url` may be root-relative.
+export type VideoInput = { url: string; name: string; description: string; uploadDate: string };
+
 // One breadcrumb step; `path` is root-relative (or absolute) and resolved by the caller.
 export type BreadcrumbItem = { name: string; url: string };
 
@@ -126,7 +130,20 @@ type BreadcrumbListNode = {
   itemListElement: { '@type': 'ListItem'; position: number; name: string; item: string }[];
 };
 
-export type JSONLD = HomeGraph | ProfilePageNode | BlogPostingNode | CreativeWorkNode | CollectionPageNode | BreadcrumbListNode;
+type VideoObjectNode = {
+  '@context': string;
+  '@type': 'VideoObject';
+  name: string;
+  description: string;
+  thumbnailUrl: string;
+  uploadDate: string;
+  contentUrl: string;
+  inLanguage: string;
+  publisher: IDRef;
+  isPartOf: IDRef;
+};
+
+export type JSONLD = VideoObjectNode | HomeGraph | ProfilePageNode | BlogPostingNode | CreativeWorkNode | CollectionPageNode | BreadcrumbListNode;
 
 const personID = (origin: string): string => `${origin}/#person`;
 
@@ -251,6 +268,24 @@ export const buildBreadcrumbJSONLD = (items: readonly BreadcrumbItem[]): JSONLD 
   '@context': CONTEXT,
   '@type': 'BreadcrumbList',
   itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: item.name, item: item.url })),
+});
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// Google wants a timezone on uploadDate; the site's dates are JST calendar days.
+const normalizeUploadDate = (date: string): string => (DATE_ONLY.test(date) ? `${date}T00:00:00+09:00` : date);
+
+export const buildVideoObjectJSONLD = (video: VideoInput, page: StructuredDataPage): JSONLD => ({
+  '@context': CONTEXT,
+  '@type': 'VideoObject',
+  name: video.name,
+  description: video.description,
+  thumbnailUrl: page.image ?? `${page.origin}/og-default.png`,
+  uploadDate: normalizeUploadDate(video.uploadDate),
+  contentUrl: new URL(video.url, page.origin).href,
+  inLanguage: LANGUAGE,
+  publisher: { '@id': personID(page.origin) },
+  isPartOf: { '@id': websiteID(page.origin) },
 });
 
 // JSON for a `<script type="application/ld+json">` body: `<` is escaped so a CMS

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical';
 
 import { blogFeed } from './blog-fixtures';
+import { expectedVideoNodes, videoBody } from './video-fixtures';
 import { findWorkFixture, worksFeed } from './works-fixtures';
 import NotFoundPage from '../404.astro';
 import WorkDetailPage from '../works/[slug].astro';
@@ -17,7 +18,10 @@ const relatedBlogFeed = blogFeed.map((post) => (post.slug === 'a.b' ? { ...post,
 
 vi.mock('@utils/request-url', () => ({ getRequestOrigin: async () => ORIGIN }));
 vi.mock('@lib/cms/blog', () => ({ findBlogList: vi.fn(async () => relatedBlogFeed) }));
-vi.mock('@lib/cms/works', () => ({ findWorksList: vi.fn(async () => worksFeed), findWorkBySlug: vi.fn(findWorkFixture) }));
+vi.mock('@lib/cms/works', () => ({
+  findWorksList: vi.fn(async () => worksFeed),
+  findWorkBySlug: vi.fn(async (slug: string) => (slug === 'with-video' ? { ...(await findWorkFixture('a.b')), slug, body: videoBody } : findWorkFixture(slug))),
+}));
 
 const render = async (slug: string): Promise<Response> => {
   vi.stubEnv('BASE_URL', 'https://napochaan.com');
@@ -109,6 +113,26 @@ describe('/works/[slug]', () => {
       url: 'http://localhost:8788/works/a.b',
       image: 'http://localhost:8788/works/a.b/opengraph-image-apsyht',
       author: { '@type': 'Person', '@id': 'http://localhost:8788/#person', name: 'napochaan', url: 'http://localhost:8788' },
+      publisher: { '@id': 'http://localhost:8788/#person' },
+      isPartOf: { '@id': 'http://localhost:8788/#website' },
+    });
+  });
+
+  it('emits no VideoObject for a body without uploaded videos', async () => {
+    const nodes = jsonLDOf(await (await render('a.b')).text());
+    expect(nodes.filter((node) => (node as { '@type'?: string })['@type'] === 'VideoObject')).toEqual([]);
+  });
+
+  it('emits one VideoObject per distinct uploaded video, thumbnailed by the og image', async () => {
+    const nodes = jsonLDOf(await (await render('with-video')).text());
+    const videos = nodes.filter((node) => (node as { '@type'?: string })['@type'] === 'VideoObject');
+    expect(videos).toHaveLength(2);
+    expect(videos).toMatchObject(
+      expectedVideoNodes({ image: 'http://localhost:8788/works/with-video/opengraph-image-apsyht', title: 'Dotted Work — napochaan', description: 'a dotted work', date: '2026-05-10' }),
+    );
+    expect(videos[0]).toMatchObject({
+      '@context': 'https://schema.org',
+      inLanguage: 'ja',
       publisher: { '@id': 'http://localhost:8788/#person' },
       isPartOf: { '@id': 'http://localhost:8788/#website' },
     });

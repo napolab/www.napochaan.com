@@ -257,3 +257,46 @@ describe('buildMetadata — detail page SEO', () => {
     expect(buildMetadata({ noindex: true }, PROD).canonical).toBeUndefined();
   });
 });
+
+describe('buildMetadata — VideoObject JSON-LD', () => {
+  const base = {
+    title: 'Page',
+    description: 'page desc',
+    openGraph: { type: 'article' as const, siteName: 'napochaan', locale: 'ja_JP', url: '/works/x', title: 'Page — napochaan', publishedTime: '2026-05-10' },
+    alternates: { canonical: '/works/x' },
+  };
+
+  it('emits none when the page has no videos', () => {
+    expect(buildMetadata(base, PROD).videoLDs).toEqual([]);
+    expect(buildMetadata({ ...base, videos: [] }, PROD).videoLDs).toEqual([]);
+  });
+
+  it('defaults name / description / uploadDate to the page and thumbnails with the default og image', () => {
+    const [node] = buildMetadata({ ...base, videos: [{ url: '/api/media/file/a.mp4' }] }, PROD).videoLDs;
+    expect(node).toMatchObject({
+      '@type': 'VideoObject',
+      name: 'Page — napochaan',
+      description: 'page desc',
+      uploadDate: '2026-05-10T00:00:00+09:00',
+      contentUrl: `${PROD}/api/media/file/a.mp4`,
+      thumbnailUrl: `${PROD}/og-default.png`,
+    });
+  });
+
+  it('uses the page og image as thumbnail and the video own fields when given', () => {
+    const [node] = buildMetadata(
+      {
+        ...base,
+        openGraph: { ...base.openGraph, images: [{ url: '/works/x/opengraph-image-abc' }] },
+        videos: [{ url: '/a.mp4', name: 'n', description: 'd', uploadDate: '2026-01-02T03:04:05.000Z' }],
+      },
+      PROD,
+    ).videoLDs;
+    expect(node).toMatchObject({ name: 'n', description: 'd', uploadDate: '2026-01-02T03:04:05.000Z', thumbnailUrl: `${PROD}/works/x/opengraph-image-abc` });
+  });
+
+  it('skips a video when no upload date can be resolved', () => {
+    const { publishedTime: _omit, ...og } = base.openGraph;
+    expect(buildMetadata({ ...base, openGraph: og, videos: [{ url: '/a.mp4' }] }, PROD).videoLDs).toEqual([]);
+  });
+});
