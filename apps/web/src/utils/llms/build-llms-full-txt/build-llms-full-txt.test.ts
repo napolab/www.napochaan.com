@@ -52,6 +52,14 @@ describe('buildLLMsFullTxt', () => {
     expect(firstLine).toBe('# napochaan');
   });
 
+  it('lists contact and links booking only when published', () => {
+    const booking: NewsItem = { id: 'n2', slug: 'dj-vj-booking', date: '2026-01-01', category: 'info', title: 'booking' };
+    const text = buildLLMsFullTxt({ baseUrl, news: [...news, booking], blog, works, profile });
+    expect(text).toContain(`(${baseUrl}/contact)`);
+    expect(text).toContain(`(${baseUrl}/news/dj-vj-booking)`);
+    expect(buildLLMsFullTxt({ baseUrl, news, blog, works, profile })).not.toContain('(https://www.napochaan.com/news/dj-vj-booking)');
+  });
+
   it('includes the profile bio and philosophy text', () => {
     const text = buildLLMsFullTxt({ baseUrl, news, blog, works, profile });
     expect(text).toContain('this is the bio text');

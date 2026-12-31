@@ -1,5 +1,6 @@
 import { extractPlainText } from '@utils/lexical/extract-plain-text';
 
+import { buildContactSection } from '../build-contact-section';
 import { resolveNewsURL } from '../../../features/news/lib/resolve-news-url';
 
 import type { Profile } from '../../../features/about/profile';
@@ -77,6 +78,7 @@ export const buildLLMsFullTxt = ({ baseUrl, news, blog, works, profile }: BuildL
     '# napochaan',
     `> ${summaryFor(profile)}`,
     aboutSection(profile),
+    buildContactSection(baseUrl, news),
     listSection(
       'Works',
       works.map((work) => workEntry(baseUrl, work)),
