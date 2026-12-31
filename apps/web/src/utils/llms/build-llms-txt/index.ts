@@ -1,3 +1,4 @@
+import { buildContactSection } from '../build-contact-section';
 import { resolveNewsURL } from '../../../features/news/lib/resolve-news-url';
 import { privacy } from '../../../features/privacy/content';
 
@@ -50,6 +51,15 @@ const aboutSection = (baseUrl: string, profile?: Profile): string => {
 
 const linkSection = (heading: string, lines: readonly string[]): string => [`## ${heading}`, ...lines].join('\n');
 
+// Works / News / Blog above are truncated; point at the complete listings.
+const archiveSection = (baseUrl: string): string =>
+  linkSection('Full archive', [
+    bulletLink('all works', `${baseUrl}/works`, `全制作の一覧（上記 Works は直近 ${WORKS_LIMIT} 件のみ）`),
+    bulletLink('all blog posts', `${baseUrl}/blog`, '全記事の一覧'),
+    bulletLink('gallery', `${baseUrl}/gallery`, 'ギャラリー'),
+    bulletLink('llms-full.txt', `${baseUrl}/llms-full.txt`, '全 works・news・blog の本文を含む完全版'),
+  ]);
+
 const feedsSection = (baseUrl: string): string =>
   linkSection('Feeds', [
     bulletLink('news feed', `${baseUrl}/news/rss.xml`, 'RSS'),
@@ -66,9 +76,11 @@ export const buildLLMsTxt = ({ baseUrl, news, blog, works, profile }: BuildLLMsT
     '# napochaan',
     `> ${summaryFor(profile)}`,
     aboutSection(baseUrl, profile),
+    buildContactSection(baseUrl, news),
     linkSection('Works', worksLines),
     linkSection('News', newsLines),
     linkSection('Blog', blogLines),
+    archiveSection(baseUrl),
     feedsSection(baseUrl),
   ];
 

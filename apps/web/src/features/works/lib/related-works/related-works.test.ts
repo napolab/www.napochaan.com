@@ -64,4 +64,50 @@ describe('relatedWorks', () => {
 
     expect(related.some((work) => work.id === '4')).toBe(false);
   });
+
+  describe('keyword relevance', () => {
+    const row = (id: string, slug: string, title: string, description: string, type = 'production', year = 2026): WorkRow => ({ id, slug, no: id, title, type, year, description });
+    const catalog: readonly WorkRow[] = [
+      row('1', 'ahub-seek-vj', 'エイハブ AHUB 2nd ONEMAN LIVE「Seek」VJ', 'エイハブ AHUB さんの ONEMAN LIVE で VJ を担当した。'),
+      row('2', 'bot-2ch', 'bot-2ch の制作', 'AI エージェントが書き込む掲示板。'),
+      row('3', 'surface-mapper', 'OBS Studio プラグイン「Surface Mapper」の制作', 'OBS の映像を貼り付ける。VRChat やリアルの現場で使う。'),
+      row('4', 'ahub-inherit-website', 'エイハブ AHUB 特設サイト制作', 'エイハブ AHUB さんの特設サイトを制作した。'),
+      row('5', 'ahub-umanity-hp', 'AHUB UMANITY 特設 HP 制作', 'エイハブ さんの HP を制作した。', 'production', 2020),
+      row('6', 'vrc-world', 'VRC ワールドの VJ', 'VRC で VJ をした。', 'vj', 2019),
+      row('7', 'vrchat-event', 'VRChat イベント配信', 'VRChat のイベントで配信した。', 'support', 2018),
+      row('8', 'alpha', 'サイト制作 A', 'website を制作した。', 'web'),
+      row('9', 'beta', 'サイト制作 B', 'website を制作した。', 'web2'),
+    ];
+    const byID = (id: string): WorkRow => catalog.find((work) => work.id === id) ?? catalog[0]!;
+    const slugs = (id: string): string[] => relatedWorks(catalog, byID(id)).map((work) => work.slug);
+
+    it('ranks works that share a client name first', () => {
+      expect(slugs('4').slice(0, 2).sort()).toEqual(['ahub-seek-vj', 'ahub-umanity-hp']);
+    });
+
+    it('treats vrc and VRChat as the same topic', () => {
+      expect(slugs('6')).toContain('vrchat-event');
+      expect(slugs('3')).toEqual(expect.arrayContaining(['vrc-world', 'vrchat-event']));
+    });
+
+    it('does not relate works through generic words only', () => {
+      expect(slugs('8')).not.toContain('beta');
+      expect(slugs('8')).toEqual(['ahub-seek-vj', 'bot-2ch', 'surface-mapper']);
+    });
+
+    it('works with title and slug only when description is missing', () => {
+      const bare: readonly WorkRow[] = [
+        { id: 'a', slug: 'ahub-one', no: '1', title: 'AHUB one', type: 'x', year: 2020 },
+        { id: 'b', slug: 'other', no: '2', title: 'other', type: 'x', year: 2024 },
+        { id: 'c', slug: 'ahub-two', no: '3', title: 'AHUB two', type: 'y', year: 2019 },
+      ];
+
+      expect(relatedWorks(bare, bare[0]!).map((work) => work.id)).toEqual(['c', 'b']);
+    });
+
+    it('is deterministic and excludes itself', () => {
+      expect(slugs('4')).toEqual(slugs('4'));
+      expect(slugs('4')).not.toContain('ahub-inherit-website');
+    });
+  });
 });

@@ -37,6 +37,16 @@ describe('buildLLMsTxt', () => {
     expect(text).toMatch(/^> .+/m);
   });
 
+  it('lists contact, the full-archive links, and links booking only when published', () => {
+    const booking: NewsItem = { id: 'n2', slug: 'dj-vj-booking', date: '2026-01-01', category: 'info', title: 'booking' };
+    const text = buildLLMsTxt({ baseUrl, news: [...news, booking], blog, works, profile });
+    expect(text).toContain(`(${baseUrl}/contact)`);
+    expect(text).toContain(`(${baseUrl}/news/dj-vj-booking)`);
+    for (const path of ['/works', '/blog', '/gallery', '/llms-full.txt']) expect(text).toContain(`(${baseUrl}${path})`);
+    expect(buildLLMsTxt({ baseUrl, news, blog, works, profile })).not.toContain('dj-vj-booking');
+    expect(text).not.toContain('cannelloni');
+  });
+
   it('includes section headers', () => {
     const text = buildLLMsTxt({ baseUrl, news, blog, works, profile });
     expect(text).toContain('## About');
