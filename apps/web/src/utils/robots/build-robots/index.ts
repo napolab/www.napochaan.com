@@ -18,6 +18,8 @@ export const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
 export const AI_SEARCH_CRAWLERS = ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'] as const;
 
 // AI training crawlers are blocked site-wide (the list Cloudflare's managed block used).
+// Google-Extended is intentionally absent: the owner allows it so content can be used in
+// Gemini apps (and may be used for training). It falls under the `User-Agent: *` group.
 export const AI_TRAINING_CRAWLERS = [
   'Amazonbot',
   'Applebot-Extended',
@@ -25,7 +27,6 @@ export const AI_TRAINING_CRAWLERS = [
   'CCBot',
   'ClaudeBot',
   'Diffbot',
-  'Google-Extended',
   'GPTBot',
   'omgili',
   'anthropic-ai',

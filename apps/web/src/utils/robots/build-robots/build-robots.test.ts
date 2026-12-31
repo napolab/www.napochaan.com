@@ -48,9 +48,16 @@ describe('buildRobots', () => {
       expect(rulesOf(robots)).toContainEqual({ userAgent: [...AI_TRAINING_CRAWLERS], disallow: '/' });
     });
 
-    it('lists the 32 AI training crawlers once each', () => {
-      expect(AI_TRAINING_CRAWLERS).toHaveLength(32);
+    it('lists the 31 AI training crawlers once each', () => {
+      expect(AI_TRAINING_CRAWLERS).toHaveLength(31);
       expect(new Set(AI_TRAINING_CRAWLERS).size).toBe(AI_TRAINING_CRAWLERS.length);
+    });
+
+    it('leaves Google-Extended out of the training list and gives it no group of its own (falls under *)', () => {
+      const training: readonly string[] = AI_TRAINING_CRAWLERS;
+      expect(training).not.toContain('Google-Extended');
+      const agents = rulesOf(robots).flatMap((rule) => rule.userAgent ?? []);
+      expect(agents).not.toContain('Google-Extended');
     });
 
     it('never blocks an allowed AI search crawler as a training crawler', () => {
