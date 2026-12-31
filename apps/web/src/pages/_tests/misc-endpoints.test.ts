@@ -70,7 +70,8 @@ describe('text endpoints (bodies equal the Next builders for the same data)', ()
     expect(body).toBe(serializeRobots(buildRobots({ baseUrl: 'https://napochaan.com', isProduction: true })));
     expect(body).toMatch(/^User-Agent: \*\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: \/\n/);
     expect(body).toContain('User-Agent: OAI-SearchBot\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: /\nDisallow: /admin\n');
-    expect(body).toContain('User-Agent: GPTBot\n');
+    expect(body).toContain('User-Agent: GPTBot\nUser-Agent: anthropic-ai\nUser-Agent: Claude-Web\nContent-Signal: search=yes,ai-train=yes,use=reference\nAllow: /\nDisallow: /admin\n');
+    expect(body).toContain('User-Agent: CCBot\n');
     expect(body).toContain('User-Agent: CitibotSiteCrawler\nDisallow: /\n');
     expect(body).toContain('Sitemap: https://napochaan.com/sitemap.xml\n');
   });
