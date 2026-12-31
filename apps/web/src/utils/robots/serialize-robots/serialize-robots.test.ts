@@ -23,7 +23,6 @@ const TRAINING_CRAWLERS = [
   'CCBot',
   'ClaudeBot',
   'Diffbot',
-  'Google-Extended',
   'GPTBot',
   'omgili',
   'anthropic-ai',
