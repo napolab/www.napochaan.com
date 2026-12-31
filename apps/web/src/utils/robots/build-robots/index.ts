@@ -13,6 +13,10 @@ export const DISALLOWED_PATHS = ['/admin', '/api', '/next/', '/news/preview/', '
 // prepend before the site owner turned it off.
 export const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
 
+// Owner-approved (LLMO first): Anthropic and OpenAI training crawlers may use the content
+// for training. Same private paths stay disallowed; only `ai-train` flips to yes.
+export const CONTENT_SIGNAL_TRAINING_ALLOWED = 'search=yes,ai-train=yes,use=reference';
+
 // AI search crawlers stay allowed. Each needs its own group: a crawler that matches a
 // named group ignores `*`, so the private-path disallows are repeated there.
 export const AI_SEARCH_CRAWLERS = ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'] as const;
@@ -20,17 +24,15 @@ export const AI_SEARCH_CRAWLERS = ['OAI-SearchBot', 'Claude-SearchBot', 'Perplex
 // AI training crawlers are blocked site-wide (the list Cloudflare's managed block used).
 // Google-Extended is intentionally absent: the owner allows it so content can be used in
 // Gemini apps (and may be used for training). It falls under the `User-Agent: *` group.
+// ClaudeBot / GPTBot (and Anthropic's legacy anthropic-ai / Claude-Web) are absent too:
+// see AI_TRAINING_ALLOWED_CRAWLERS.
 export const AI_TRAINING_CRAWLERS = [
   'Amazonbot',
   'Applebot-Extended',
   'Bytespider',
   'CCBot',
-  'ClaudeBot',
   'Diffbot',
-  'GPTBot',
   'omgili',
-  'anthropic-ai',
-  'Claude-Web',
   'cohere-ai',
   'MistralAI-Training',
   'meta-externalagent',
@@ -54,14 +56,25 @@ export const AI_TRAINING_CRAWLERS = [
   'CitibotSiteCrawler',
 ] as const;
 
+// Allowed to train. They need their own group (a named group overrides `*`), so the
+// private-path disallows are repeated.
+export const AI_TRAINING_ALLOWED_CRAWLERS = ['ClaudeBot', 'GPTBot', 'anthropic-ai', 'Claude-Web'] as const;
+
 const blockEverything = (): Robots => ({ rules: { userAgent: '*', disallow: '/' } });
 
 const allowedSiteRule = (userAgent: string): RobotsRule => ({ userAgent, contentSignal: CONTENT_SIGNAL, allow: '/', disallow: [...DISALLOWED_PATHS] });
 
+const trainingAllowedRule = (): RobotsRule => ({
+  userAgent: [...AI_TRAINING_ALLOWED_CRAWLERS],
+  contentSignal: CONTENT_SIGNAL_TRAINING_ALLOWED,
+  allow: '/',
+  disallow: [...DISALLOWED_PATHS],
+});
+
 const blockedTrainingRule = (): RobotsRule => ({ userAgent: [...AI_TRAINING_CRAWLERS], disallow: '/' });
 
 const productionRobots = (baseUrl: string): Robots => ({
-  rules: [allowedSiteRule('*'), ...AI_SEARCH_CRAWLERS.map(allowedSiteRule), blockedTrainingRule()],
+  rules: [allowedSiteRule('*'), ...AI_SEARCH_CRAWLERS.map(allowedSiteRule), trainingAllowedRule(), blockedTrainingRule()],
   sitemap: `${baseUrl}/sitemap.xml`,
 });
 

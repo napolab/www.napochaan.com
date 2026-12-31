@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AI_SEARCH_CRAWLERS, AI_TRAINING_CRAWLERS, CONTENT_SIGNAL, DISALLOWED_PATHS, buildRobots } from './index';
+import { AI_SEARCH_CRAWLERS, AI_TRAINING_ALLOWED_CRAWLERS, AI_TRAINING_CRAWLERS, CONTENT_SIGNAL, CONTENT_SIGNAL_TRAINING_ALLOWED, DISALLOWED_PATHS, buildRobots } from './index';
 
 import type { RobotsRule } from '../types';
 
@@ -48,9 +48,28 @@ describe('buildRobots', () => {
       expect(rulesOf(robots)).toContainEqual({ userAgent: [...AI_TRAINING_CRAWLERS], disallow: '/' });
     });
 
-    it('lists the 31 AI training crawlers once each', () => {
-      expect(AI_TRAINING_CRAWLERS).toHaveLength(31);
+    it('lists the 27 AI training crawlers once each', () => {
+      expect(AI_TRAINING_CRAWLERS).toHaveLength(27);
       expect(new Set(AI_TRAINING_CRAWLERS).size).toBe(AI_TRAINING_CRAWLERS.length);
+    });
+
+    it('gives ClaudeBot, GPTBot, anthropic-ai and Claude-Web one allowed group with ai-train=yes and the same private paths', () => {
+      expect(AI_TRAINING_ALLOWED_CRAWLERS).toEqual(['ClaudeBot', 'GPTBot', 'anthropic-ai', 'Claude-Web']);
+      expect(CONTENT_SIGNAL_TRAINING_ALLOWED).toBe('search=yes,ai-train=yes,use=reference');
+      expect(rulesOf(robots)).toContainEqual({
+        userAgent: [...AI_TRAINING_ALLOWED_CRAWLERS],
+        contentSignal: CONTENT_SIGNAL_TRAINING_ALLOWED,
+        allow: '/',
+        disallow: [...DISALLOWED_PATHS],
+      });
+    });
+
+    it('removes the allowed crawlers from the blocked training list', () => {
+      const training: readonly string[] = AI_TRAINING_CRAWLERS;
+      for (const agent of AI_TRAINING_ALLOWED_CRAWLERS) {
+        expect(training).not.toContain(agent);
+      }
+      expect(training).toEqual(expect.arrayContaining(['CCBot', 'Bytespider']));
     });
 
     it('leaves Google-Extended out of the training list and gives it no group of its own (falls under *)', () => {
@@ -71,8 +90,9 @@ describe('buildRobots', () => {
       for (const agent of AI_SEARCH_CRAWLERS) {
         expect(ruleFor(robots, agent)?.allow).toBe('/');
       }
-      expect(ruleFor(robots, 'GPTBot')?.disallow).toBe('/');
-      expect(ruleFor(robots, 'ClaudeBot')?.disallow).toBe('/');
+      expect(ruleFor(robots, 'GPTBot')?.allow).toBe('/');
+      expect(ruleFor(robots, 'ClaudeBot')?.allow).toBe('/');
+      expect(ruleFor(robots, 'CCBot')?.disallow).toBe('/');
     });
 
     it('links the sitemap', () => {

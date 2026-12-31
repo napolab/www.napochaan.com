@@ -16,17 +16,24 @@ const PRIVATE_PATH_LINES = [
 
 const allowedGroup = (userAgent: string): string[] => [`User-Agent: ${userAgent}`, 'Content-Signal: search=yes,ai-train=no,use=reference', 'Allow: /', ...PRIVATE_PATH_LINES, ''];
 
+const trainingAllowedGroup = (): string[] => [
+  'User-Agent: ClaudeBot',
+  'User-Agent: GPTBot',
+  'User-Agent: anthropic-ai',
+  'User-Agent: Claude-Web',
+  'Content-Signal: search=yes,ai-train=yes,use=reference',
+  'Allow: /',
+  ...PRIVATE_PATH_LINES,
+  '',
+];
+
 const TRAINING_CRAWLERS = [
   'Amazonbot',
   'Applebot-Extended',
   'Bytespider',
   'CCBot',
-  'ClaudeBot',
   'Diffbot',
-  'GPTBot',
   'omgili',
-  'anthropic-ai',
-  'Claude-Web',
   'cohere-ai',
   'MistralAI-Training',
   'meta-externalagent',
@@ -51,13 +58,14 @@ const TRAINING_CRAWLERS = [
 ];
 
 describe('serializeRobots', () => {
-  it('serializes the production groups (site, AI search, AI training) and the sitemap', () => {
+  it('serializes the production groups (site, AI search, allowed AI training, blocked AI training) and the sitemap', () => {
     expect(serializeRobots(buildRobots({ baseUrl: 'https://napochaan.com', isProduction: true }))).toBe(
       [
         ...allowedGroup('*'),
         ...allowedGroup('OAI-SearchBot'),
         ...allowedGroup('Claude-SearchBot'),
         ...allowedGroup('PerplexityBot'),
+        ...trainingAllowedGroup(),
         ...TRAINING_CRAWLERS.map((agent) => `User-Agent: ${agent}`),
         'Disallow: /',
         '',
